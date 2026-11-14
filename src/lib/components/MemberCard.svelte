@@ -7,6 +7,8 @@
 		id: string;
 		twitchUsername: string | null;
 		twitterUsername: string | null;
+		twitchProfileImageUrl?: string | null;
+		twitterProfileImageUrl?: string | null;
 	};
 
 	let {
@@ -37,10 +39,10 @@
 	{:else}
 		<div class={member.twitchUsername && member.twitterUsername ? 'grid grid-cols-2 divide-x divide-zinc-800' : 'flex justify-center'}>
 			{#if member.twitchUsername}
-				<SocialProfile platform="twitch" username={member.twitchUsername} imageUrl={twitchProfileImageUrl} compact />
+				<SocialProfile platform="twitch" username={member.twitchUsername} imageUrl={twitchProfileImageUrl ?? member.twitchProfileImageUrl} compact />
 			{/if}
 			{#if member.twitterUsername}
-				<SocialProfile platform="twitter" username={member.twitterUsername} imageUrl={twitterProfileImageUrl} compact />
+				<SocialProfile platform="twitter" username={member.twitterUsername} imageUrl={twitterProfileImageUrl ?? member.twitterProfileImageUrl} compact />
 			{/if}
 			{#if !member.twitchUsername && !member.twitterUsername}
 				<p class="p-2 text-xs text-zinc-400">No linked profiles.</p>

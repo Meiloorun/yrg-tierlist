@@ -1,6 +1,8 @@
 export type MemberInput = {
 	twitchUsername?: string | null;
 	twitterUsername?: string | null;
+	twitchProfileImageUrl?: string | null;
+	twitterProfileImageUrl?: string | null;
 };
 
 export class MemberError extends Error {
@@ -26,27 +28,41 @@ function normalizeUsername(value: unknown): string | null {
 	return username;
 }
 
+function normalizeImageUrl(value: unknown): string | null {
+	if (value === null) return null;
+	if (typeof value !== 'string') {
+		throw new MemberError('INVALID_INPUT', 'Profile image URLs must be strings or null.');
+	}
+	const url = value.trim();
+	if (!url) return null;
+	try {
+		const parsed = new URL(url);
+		if (parsed.protocol === 'https:' && !parsed.username && !parsed.password) return url;
+	} catch { /* Report the same validation message for malformed URLs. */ }
+	throw new MemberError('INVALID_INPUT', 'Profile image URLs must be valid HTTPS URLs without credentials.');
+}
+
 // Accept unknown at the validation boundary, including data from JSON or form actions.
 export function parseMemberInput(input: unknown, mode: 'create' | 'update'): MemberInput {
 	if (typeof input !== 'object' || input === null || Array.isArray(input)) {
 		throw new MemberError('INVALID_INPUT', 'Member input must be an object.');
 	}
-	const fields = ['twitchUsername', 'twitterUsername'] as const;
+	const fields = ['twitchUsername', 'twitterUsername', 'twitchProfileImageUrl', 'twitterProfileImageUrl'] as const;
 	if (Object.keys(input).some((key) => !fields.includes(key as typeof fields[number]))) {
-		throw new MemberError('INVALID_INPUT', 'Only Twitch and Twitter usernames can be changed.');
+		throw new MemberError('INVALID_INPUT', 'Only Twitch and Twitter usernames and profile image URLs can be changed.');
 	}
 	const values = input as Record<string, unknown>;
 	const result: MemberInput = {};
 	for (const field of fields) {
 		if (Object.hasOwn(values, field) && values[field] !== undefined) {
-			result[field] = normalizeUsername(values[field]);
+			result[field] = field.endsWith('Username') ? normalizeUsername(values[field]) : normalizeImageUrl(values[field]);
 		}
 	}
 	if (mode === 'create' && !result.twitchUsername && !result.twitterUsername) {
 		throw new MemberError('INVALID_INPUT', 'Provide at least one Twitch or Twitter username.');
 	}
 	if (mode === 'update' && Object.keys(result).length === 0) {
-		throw new MemberError('INVALID_INPUT', 'Provide at least one username field to update.');
+		throw new MemberError('INVALID_INPUT', 'Provide at least one member field to update.');
 	}
 	return result;
 }

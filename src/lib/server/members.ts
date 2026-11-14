@@ -29,7 +29,7 @@ export async function createMember(input: MemberInput): Promise<Member> {
 	}
 }
 
-/** Omitted/undefined fields stay unchanged; null or blank clears a username. */
+/** Omitted/undefined fields stay unchanged; null or blank clears a username or image URL. */
 export async function updateMember(id: string, input: MemberInput): Promise<Member | null> {
 	validateMemberId(id);
 	const values = parseMemberInput(input, 'update');

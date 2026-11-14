@@ -6,7 +6,9 @@ export const members = pgTable(
 	{
 		id: uuid('id').defaultRandom().primaryKey(),
 		twitchUsername: text('twitch_username'),
-		twitterUsername: text('twitter_username')
+		twitterUsername: text('twitter_username'),
+		twitchProfileImageUrl: text('twitch_profile_image_url'),
+		twitterProfileImageUrl: text('twitter_profile_image_url')
 	},
 	(table) => [
 		check(
