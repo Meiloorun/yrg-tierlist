@@ -21,3 +21,12 @@ Thumbs.db
 # Vite
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
+
+# Test scripts
+/tests/
+**/__tests__/
+*.test.*
+*.spec.*
+
+# Local documentation
+/docs/development.md
