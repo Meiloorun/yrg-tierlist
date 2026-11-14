@@ -1,23 +1,21 @@
-import { and, eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { getDb } from './db/index.ts';
 import { members } from './db/schema.ts';
-import { getMember, MemberError, type Member } from './members.ts';
-import { parseMemberInput } from './member-input.ts';
+import type { Member } from './members.ts';
+import { MemberError, parseMemberInput } from './member-input.ts';
 
 export type ProfilePlatform = 'twitch' | 'twitter';
 
 /** Resolve a member's avatar once and save its direct image URL (not the image file). */
-export async function pullProfilePicture(memberId: string, platform: ProfilePlatform): Promise<Member> {
+export async function pullProfilePicture(username: string, platform: ProfilePlatform): Promise<Member> {
 	if (platform !== 'twitch' && platform !== 'twitter') {
 		throw new MemberError('INVALID_INPUT', 'Choose Twitch or Twitter to pull a profile picture.');
 	}
-	const member = await getMember(memberId);
-	if (!member) throw new Error('Member not found.');
-	const username = platform === 'twitch' ? member.twitchUsername : member.twitterUsername;
-	if (!username) throw new MemberError('INVALID_INPUT', `This member has no ${platform} username.`);
+	const usernameField = platform === 'twitch' ? 'twitchUsername' : 'twitterUsername';
+	const normalizedUsername = parseMemberInput({ [usernameField]: username }, 'create')[usernameField]!;
 
 	const provider = platform === 'twitter' ? 'x' : 'twitch';
-	const endpoint = new URL(`https://unavatar.io/${provider}/${encodeURIComponent(username)}`);
+	const endpoint = new URL(`https://unavatar.io/${provider}/${encodeURIComponent(normalizedUsername)}`);
 	endpoint.searchParams.set('json', 'true');
 	endpoint.searchParams.set('fallback', 'false');
 
@@ -51,9 +49,9 @@ export async function pullProfilePicture(memberId: string, platform: ProfilePlat
 	const imageField = platform === 'twitch' ? 'twitchProfileImageUrl' : 'twitterProfileImageUrl';
 	const values = parseMemberInput({ [imageField]: imageUrl }, 'update');
 	const usernameColumn = platform === 'twitch' ? members.twitchUsername : members.twitterUsername;
-	// A slow network lookup must not attach the old account's picture to a renamed member.
+	// Match the supplied platform username directly, without a member-ID lookup.
 	const [updated] = await getDb().update(members).set(values)
-		.where(and(eq(members.id, memberId), eq(usernameColumn, username))).returning();
-	if (!updated) throw new Error('The member was removed or their username changed. Please try again.');
+		.where(eq(sql`lower(${usernameColumn})`, normalizedUsername)).returning();
+	if (!updated) throw new Error('No member has that platform username. Save the username before updating its picture.');
 	return updated;
 }

@@ -38,7 +38,7 @@
 	</header>
 	<p role="status" class="mb-4 text-sm text-lime-300">{notice}</p>
 	{#if data.canAddMembers}
-		<AddMemberDialog bind:this={addMemberDialog} oncreated={() => { search = ''; notice = 'Member added.'; }} />
+		<AddMemberDialog bind:this={addMemberDialog} oncreated={(resultMessage) => { search = ''; notice = resultMessage; }} />
 	{/if}
 
 	{#if data.members.length > 0}

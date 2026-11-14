@@ -1,6 +1,7 @@
 ﻿import { error, fail } from '@sveltejs/kit';
 import { dev } from '$app/env';
 import { createMember, listMembers, updateMember, MemberError } from '#lib/server/members.ts';
+import { pullProfilePicture } from '#lib/server/member-profile-picture.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async () => {
@@ -23,8 +24,21 @@ export const actions: Actions = {
 			return fail(400, { message: 'Enter a Twitch or Twitter username.' });
 		}
 		try {
-			await createMember({ twitchUsername, twitterUsername });
-			return { success: true };
+			const member = await createMember({ twitchUsername, twitterUsername });
+			const profiles: { platform: 'twitch' | 'twitter'; username: string }[] = [];
+			if (member.twitchUsername) profiles.push({ platform: 'twitch', username: member.twitchUsername });
+			if (member.twitterUsername) profiles.push({ platform: 'twitter', username: member.twitterUsername });
+			// The member is already saved. A failed image lookup should not turn this into
+			// a failed creation or prompt a duplicate submission. Try both independently.
+			const results = await Promise.allSettled(profiles.map(({ username, platform }) => pullProfilePicture(username, platform)));
+			const failed = profiles.filter((_, index) => results[index].status === 'rejected')
+				.map(({ platform }) => platform === 'twitch' ? 'Twitch' : 'Twitter');
+			return {
+				success: true,
+				message: failed.length
+					? `Member added. ${failed.join(' and ')} pictures couldn't be loaded. Retry using Edit > Update picture.`
+					: 'Member added.'
+			};
 		} catch (caught) {
 			if (caught instanceof MemberError) {
 				return fail(caught.code === 'USERNAME_TAKEN' ? 409 : 400, { message: caught.message });
@@ -52,6 +66,22 @@ export const actions: Actions = {
 				return fail(caught.code === 'USERNAME_TAKEN' ? 409 : 400, { message: caught.message });
 			}
 			return fail(500, { message: 'Unable to update the member. Please try again.' });
+		}
+	},
+	pullPicture: async ({ request }) => {
+		if (!dev) return fail(403, { message: 'Updating pictures requires admin access.' });
+		const form = await request.formData();
+		const username = form.get('username');
+		const platform = form.get('platform');
+		if (typeof username !== 'string' || (platform !== 'twitch' && platform !== 'twitter')) {
+			return fail(400, { message: 'Provide a username and choose Twitch or Twitter.' });
+		}
+		try {
+			await pullProfilePicture(username, platform);
+			return { success: true };
+		} catch (caught) {
+			if (caught instanceof MemberError) return fail(400, { message: caught.message });
+			return fail(502, { message: 'Unable to update the profile picture. Please try again.' });
 		}
 	}
 };

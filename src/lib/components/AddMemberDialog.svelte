@@ -2,7 +2,7 @@
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import PlatformIcon from './PlatformIcon.svelte';
 
-	let { oncreated }: { oncreated?: () => void } = $props();
+	let { oncreated }: { oncreated?: (notice: string) => void } = $props();
 	let dialog: HTMLDialogElement;
 	let form: HTMLFormElement;
 	let twitchInput: HTMLInputElement;
@@ -33,7 +33,7 @@
 				if (result.type === 'success') {
 					await update({ reset: true, invalidateAll: true });
 					dialog.close();
-					oncreated?.();
+					oncreated?.(typeof result.data?.message === 'string' ? result.data.message : 'Member added.');
 				} else if (result.type === 'failure') {
 					message = typeof result.data?.message === 'string' ? result.data.message : 'Unable to add the member. Please try again.';
 				} else if (result.type === 'redirect') {
@@ -79,6 +79,7 @@
 				</div>
 			</fieldset>
 			<div id="add-member-error" role="alert" class="mt-4 text-sm text-red-300">{message}</div>
+			<p role="status" class="mt-2 text-xs text-zinc-400">{pending ? 'Adding member and loading profile pictures...' : ''}</p>
 			<div class="mt-6 flex justify-end gap-3">
 				<button type="button" disabled={pending} onclick={() => dialog.close()} class="rounded-lg border border-zinc-700 px-4 py-2.5 text-sm font-semibold text-zinc-300 hover:bg-zinc-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-300 disabled:opacity-40">Cancel</button>
 				<button type="submit" disabled={pending} class="rounded-lg bg-lime-300 px-4 py-2.5 text-sm font-semibold text-zinc-950 hover:bg-lime-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-300 disabled:cursor-wait disabled:opacity-60">{pending ? 'Adding…' : 'Add member'}</button>
