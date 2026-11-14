@@ -22,6 +22,7 @@
 			The YRG tierlist is coming soon. Rank community members from S to F and see how your
 			picks compare with everyone else.
 		</p>
+		<a href="/members" class="mt-6 inline-flex rounded-lg border border-zinc-700 bg-zinc-900 px-4 py-2 text-sm font-semibold text-zinc-100 hover:border-lime-300 hover:text-lime-300 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-lime-300">Browse members →</a>
 	</header>
 
 	<section aria-label="Tierlist preview" class="overflow-hidden rounded-xl border border-zinc-700">
