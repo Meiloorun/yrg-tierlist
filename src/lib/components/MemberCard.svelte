@@ -17,6 +17,7 @@
 		twitterProfileImageUrl = null,
 		editable = false,
 		onupdated,
+		ondeleted,
 		class: className = ''
 	}: {
 		member: CardMember;
@@ -24,6 +25,7 @@
 		twitterProfileImageUrl?: string | null;
 		editable?: boolean;
 		onupdated?: () => void;
+		ondeleted?: () => void;
 		class?: string;
 	} = $props();
 	let editing = $state(false);
@@ -35,7 +37,7 @@
 	class="min-w-0 rounded-2xl border border-zinc-700/80 bg-zinc-900 p-2 shadow-sm {className}"
 >
 	{#if editing && editable}
-		<MemberEditor {member} oncancel={() => { editing = false; }} onsaved={() => { editing = false; onupdated?.(); }} />
+		<MemberEditor {member} {twitchProfileImageUrl} {twitterProfileImageUrl} {ondeleted} oncancel={() => { editing = false; }} onsaved={() => { editing = false; onupdated?.(); }} />
 	{:else}
 		<div class={member.twitchUsername && member.twitterUsername ? 'grid grid-cols-2 divide-x divide-zinc-800' : 'flex justify-center'}>
 			{#if member.twitchUsername}

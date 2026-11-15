@@ -58,7 +58,7 @@
 		</div>
 		<ul aria-label="Community members" class="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">
 			{#each filteredMembers as member (member.id)}
-				<li class="min-w-0"><MemberCard {member} editable={data.canAddMembers} onupdated={() => { search = ''; notice = 'Member updated.'; }} /></li>
+				<li class="min-w-0"><MemberCard {member} editable={data.canAddMembers} onupdated={() => { search = ''; notice = 'Member updated.'; }} ondeleted={() => { notice = 'Member deleted.'; }} /></li>
 			{/each}
 		</ul>
 		{#if filteredMembers.length === 0}

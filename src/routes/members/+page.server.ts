@@ -1,6 +1,6 @@
 ﻿import { error, fail } from '@sveltejs/kit';
 import { dev } from '$app/env';
-import { createMember, listMembers, updateMember, MemberError } from '#lib/server/members.ts';
+import { createMember, deleteMember, listMembers, updateMember, MemberError } from '#lib/server/members.ts';
 import { pullProfilePicture } from '#lib/server/member-profile-picture.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -66,6 +66,20 @@ export const actions: Actions = {
 				return fail(caught.code === 'USERNAME_TAKEN' ? 409 : 400, { message: caught.message });
 			}
 			return fail(500, { message: 'Unable to update the member. Please try again.' });
+		}
+	},
+	delete: async ({ request }) => {
+		if (!dev) return fail(403, { message: 'Deleting members requires admin access.' });
+		const form = await request.formData();
+		const id = form.get('id');
+		if (typeof id !== 'string') return fail(400, { message: 'Provide a valid member ID.' });
+		try {
+			const member = await deleteMember(id);
+			if (!member) return fail(404, { message: 'This member no longer exists. Refresh the page and try again.' });
+			return { success: true };
+		} catch (caught) {
+			if (caught instanceof MemberError) return fail(400, { message: caught.message });
+			return fail(500, { message: 'Unable to delete the member. Please try again.' });
 		}
 	},
 	pullPicture: async ({ request }) => {
