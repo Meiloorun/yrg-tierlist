@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
-import { boolean, check, index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { boolean, check, index, integer, pgEnum, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { TIER_LABELS } from '../../tierlist.ts';
 
 export const members = pgTable(
 	'members',
@@ -43,3 +44,21 @@ export const adminLoginLimits = pgTable('admin_login_limits', {
 	attempts: integer('attempts').notNull(),
 	resetAt: timestamp('reset_at', { withTimezone: true }).notNull()
 });
+
+export const tierRank = pgEnum('tier_rank', TIER_LABELS);
+
+export const submissions = pgTable('submissions', {
+	id: uuid('id').defaultRandom().primaryKey(),
+	browserId: text('browser_id').notNull().unique(),
+	createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+	updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull()
+});
+
+export const submissionPlacements = pgTable('submission_placements', {
+	submissionId: uuid('submission_id').notNull().references(() => submissions.id, { onDelete: 'cascade' }),
+	memberId: uuid('member_id').notNull().references(() => members.id, { onDelete: 'cascade' }),
+	tier: tierRank('tier').notNull()
+}, (table) => [
+	primaryKey({ columns: [table.submissionId, table.memberId] }),
+	index('submission_placements_member_tier_idx').on(table.memberId, table.tier)
+]);

@@ -17,6 +17,6 @@
 		<p class="mt-4 max-w-xl text-base leading-relaxed text-zinc-400">Place community members from S to F. Move them around until your tierlist feels right.</p>
 		<a href="/members" class="mt-6 inline-flex rounded-lg border border-zinc-700 bg-zinc-900 px-4 py-2 text-sm font-semibold text-zinc-100 hover:border-lime-300 hover:text-lime-300 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-lime-300">Browse members →</a>
 	</header>
-	<TierList members={data.members} />
+	<TierList members={data.members} submission={data.submission} />
 	<footer class="mt-8 text-xs text-zinc-500"><a href="https://unavatar.io" class="rounded hover:text-zinc-300 focus-visible:outline-2 focus-visible:outline-lime-300">Avatars provided by Unavatar</a></footer>
 </main>

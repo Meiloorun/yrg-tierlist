@@ -1,23 +1,86 @@
-<script lang="ts">
+﻿<script lang="ts">
+	import { onMount } from 'svelte';
+	import { TIERS, cleanPlacements, readDraft, placementSignature, DRAFT_STORAGE_KEY, type Tier, type Placements } from '#lib/tierlist.ts';
 	import TierMember from './TierMember.svelte';
 	import type { CardMember } from './MemberCard.svelte';
 
-	const tiers = [
-		{ label: 'S', color: 'bg-red-300' },
-		{ label: 'A', color: 'bg-orange-300' },
-		{ label: 'B', color: 'bg-amber-200' },
-		{ label: 'C', color: 'bg-lime-200' },
-		{ label: 'D', color: 'bg-emerald-200' },
-		{ label: 'WHO?', color: 'bg-sky-300' }
-	] as const;
-	type Tier = typeof tiers[number]['label'];
-	let { members }: { members: CardMember[] } = $props();
-	let placements = $state<Partial<Record<string, Tier>>>({});
+	const tiers = TIERS;
+	let { members, submission = null }: { members: CardMember[]; submission?: { placements: Placements; updatedAt: string } | null } = $props();
+	let placements = $state<Placements>({});
 	let selectedId = $state<string | null>(null);
 	let draggingId = $state<string | null>(null);
 	let dropTarget = $state<Tier | 'pool' | null>(null);
 	let announcement = $state('');
+	let restored = $state(false);
+	let storageAvailable = $state(true);
+	let submitting = $state(false);
+	let submitMessage = $state('');
+	let submitFailed = $state(false);
+	let submittedSignature = $state(placementSignature({}));
+	let submittedAt = $state<string | null>(null);
 	const roster = $derived([...new Map(members.map((member) => [member.id, member])).values()]);
+	const current = $derived(cleanPlacements(placements, roster.map((member) => member.id)));
+	const dirty = $derived(placementSignature(current) !== submittedSignature);
+
+	onMount(() => {
+		const ids = roster.map((member) => member.id);
+		const saved = cleanPlacements(submission?.placements ?? {}, ids);
+		submittedSignature = placementSignature(saved);
+		submittedAt = submission?.updatedAt ?? null;
+		try { placements = readDraft(localStorage.getItem(DRAFT_STORAGE_KEY), ids) ?? saved; }
+		catch { storageAvailable = false; placements = saved; }
+		restored = true;
+	});
+
+	$effect(() => {
+		if (!restored || submitting) return;
+		try {
+			if (placementSignature(current) !== submittedSignature) {
+				localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify({ version: 1, placements: current }));
+			} else localStorage.removeItem(DRAFT_STORAGE_KEY);
+			storageAvailable = true;
+		} catch { storageAvailable = false; }
+	});
+
+	async function submitTierlist() {
+		if (!restored || submitting || !dirty || !Object.keys(current).length) return;
+		let snapshot = current;
+		try {
+			localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify({ version: 1, placements: snapshot }));
+			snapshot = readDraft(localStorage.getItem(DRAFT_STORAGE_KEY), roster.map((member) => member.id)) ?? snapshot;
+			storageAvailable = true;
+		} catch { storageAvailable = false; }
+		submitting = true;
+		submitMessage = '';
+		submitFailed = false;
+		try {
+			const response = await fetch('/api/submissions', {
+				method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' },
+				body: JSON.stringify({ placements: snapshot }), signal: AbortSignal.timeout(20_000)
+			});
+			const result = await response.json().catch(() => null);
+			if (!response.ok || !result) throw new Error(typeof result?.message === 'string' ? result.message : 'Unable to submit your tierlist. Your draft has been kept. Please try again.');
+			if (!result.submission || typeof result.submission.updatedAt !== 'string') throw new Error('Unable to confirm your submission. Your draft has been kept.');
+			const replacing = submittedAt !== null;
+			submittedSignature = placementSignature(snapshot);
+			submittedAt = result.submission.updatedAt;
+			placements = snapshot;
+			try { localStorage.removeItem(DRAFT_STORAGE_KEY); } catch { storageAvailable = false; }
+			submitMessage = replacing ? 'Your submission has been updated.' : 'Tierlist submitted. Thank you!';
+		} catch (caught) {
+			submitFailed = true;
+			submitMessage = caught instanceof DOMException && (caught.name === 'TimeoutError' || caught.name === 'AbortError')
+				? 'Submission timed out. Your draft has been kept. Please try again.'
+				: caught instanceof TypeError ? 'Unable to connect. Your draft has been kept. Please try again.'
+				: caught instanceof Error ? caught.message : 'Unable to submit. Your draft has been kept.';
+		} finally { submitting = false; }
+	}
+
+	function resetList() {
+		if (submitting) return;
+		placements = {}; selectedId = null; draggingId = null; dropTarget = null; submitMessage = '';
+		announcement = 'Tierlist reset. All members returned to the pool.';
+	}
 	// Partition once so the pool and every tier always agree on a member's location.
 	const board = $derived.by(() => {
 		const pool: CardMember[] = [];
@@ -34,17 +97,20 @@
 	const selected = $derived(roster.find((member) => member.id === selectedId));
 
 	function selectMember(member: CardMember) {
+		if (!restored || submitting) return;
 		selectedId = selectedId === member.id ? null : member.id;
 		announcement = selectedId ? `Selected ${member.twitchUsername ?? member.twitterUsername}. Choose a tier, or return them to the member pool.` : 'Selection cleared.';
 	}
 
 	function place(id: string | null, tier: Tier | 'pool') {
+		if (!restored || submitting) return;
 		const member = roster.find((member) => member.id === id);
 		if (!member) return;
 		const next = { ...placements };
 		delete next[member.id];
 		if (tier !== 'pool') next[member.id] = tier;
 		placements = next;
+		submitMessage = '';
 		selectedId = null;
 		draggingId = null;
 		dropTarget = null;
@@ -52,6 +118,7 @@
 	}
 
 	function startDrag(event: DragEvent, member: CardMember) {
+		if (!restored || submitting) { event.preventDefault(); return; }
 		if (!event.dataTransfer) return;
 		draggingId = member.id;
 		selectedId = null;
@@ -60,7 +127,7 @@
 	}
 
 	function dragOver(event: DragEvent, tier: Tier | 'pool') {
-		if (!draggingId) return;
+		if (!draggingId || submitting) return;
 		event.preventDefault();
 		if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
 		dropTarget = tier;
@@ -77,7 +144,7 @@
 
 <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
 	<p class="text-sm text-zinc-400">{rankedCount} of {roster.length} ranked</p>
-	<button type="button" disabled={rankedCount === 0} onclick={() => { placements = {}; selectedId = null; announcement = 'Tierlist reset. All members returned to the pool.'; }} class="rounded-lg border border-zinc-700 px-3 py-2 text-xs font-semibold text-zinc-300 hover:border-zinc-400 focus-visible:outline-2 focus-visible:outline-lime-300 disabled:opacity-40">Reset tierlist</button>
+	<button type="button" disabled={!restored || submitting || rankedCount === 0} onclick={resetList} class="rounded-lg border border-zinc-700 px-3 py-2 text-xs font-semibold text-zinc-300 hover:border-zinc-400 focus-visible:outline-2 focus-visible:outline-lime-300 disabled:opacity-40">Reset tierlist</button>
 </div>
 
 <p class="mb-4 text-sm text-zinc-400">Drag members into a tier, or select a member and tap a tier letter.</p>
@@ -93,12 +160,12 @@
 			ondragleave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) dropTarget = null; }}
 			class="flex min-h-24 border-b border-zinc-700 last:border-b-0 {dropTarget === tier.label ? 'bg-lime-300/15' : 'bg-zinc-900/60'}"
 		>
-			<button type="button" disabled={!selected} onclick={() => place(selectedId, tier.label)} aria-label={selected ? `Place ${selected.twitchUsername ?? selected.twitterUsername} in ${tier.label} tier` : `${tier.label} tier. Select a member to place them here.`} class="{tier.color} w-14 shrink-0 text-2xl font-black text-zinc-950 focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-zinc-950 sm:w-20">
+			<button type="button" disabled={!selected || submitting || !restored} onclick={() => place(selectedId, tier.label)} aria-label={selected ? `Place ${selected.twitchUsername ?? selected.twitterUsername} in ${tier.label} tier` : `${tier.label} tier. Select a member to place them here.`} class="{tier.color} w-14 shrink-0 text-2xl font-black text-zinc-950 focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-zinc-950 sm:w-20">
 				{tier.label}
 			</button>
 			<div class="flex min-w-0 flex-1 flex-wrap items-center gap-2 p-3">
 				{#each ranked as member (member.id)}
-					<TierMember {member} selected={selectedId === member.id} dragging={draggingId === member.id} onselect={() => selectMember(member)} ondragstart={(event) => startDrag(event, member)} ondragend={endDrag} />
+					<TierMember {member} disabled={!restored || submitting} selected={selectedId === member.id} dragging={draggingId === member.id} onselect={() => selectMember(member)} ondragstart={(event) => startDrag(event, member)} ondragend={endDrag} />
 				{:else}
 					<p class="text-xs text-zinc-500">{selected ? `Tap ${tier.label} to place your selected member` : 'Drag members here'}</p>
 				{/each}
@@ -117,15 +184,25 @@
 	<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
 		<h2 id="member-pool-title" class="text-lg font-bold">Members <span class="ml-2 text-sm font-normal text-zinc-400">{unranked.length} unranked</span></h2>
 		{#if selected && placements[selected.id]}
-			<button type="button" onclick={() => place(selectedId, 'pool')} class="rounded-lg border border-zinc-600 px-3 py-2 text-xs font-semibold text-zinc-300 hover:text-lime-300 focus-visible:outline-2 focus-visible:outline-lime-300">Return selected member here</button>
+			<button type="button" disabled={submitting || !restored} onclick={() => place(selectedId, 'pool')} class="rounded-lg border border-zinc-600 px-3 py-2 text-xs font-semibold text-zinc-300 hover:text-lime-300 focus-visible:outline-2 focus-visible:outline-lime-300">Return selected member here</button>
 		{/if}
 	</div>
 	<div class="flex flex-wrap gap-3">
 		{#each unranked as member (member.id)}
-			<TierMember {member} selected={selectedId === member.id} dragging={draggingId === member.id} onselect={() => selectMember(member)} ondragstart={(event) => startDrag(event, member)} ondragend={endDrag} />
+			<TierMember {member} disabled={!restored || submitting} selected={selectedId === member.id} dragging={draggingId === member.id} onselect={() => selectMember(member)} ondragstart={(event) => startDrag(event, member)} ondragend={endDrag} />
 		{:else}
 			<p class="py-4 text-sm text-zinc-400">{roster.length ? 'Everyone is ranked. Drag a member back here to unrank them.' : 'No members have been added yet.'}</p>
 		{/each}
 	</div>
 </section>
-<p class="mt-4 text-xs text-zinc-500">This is your draft. Refreshing the page resets your placements.</p>
+<div class="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-zinc-700 bg-zinc-900/50 p-4">
+	<div class="text-sm">
+		<p class="text-zinc-300">{dirty ? 'You have an unsubmitted draft.' : submittedAt ? 'Your latest tierlist is submitted.' : 'Rank members, then submit your tierlist.'}</p>
+		<p class="mt-1 text-xs text-zinc-500">Unranked members are excluded. Submitting again replaces this browser's previous ranking.</p>
+	</div>
+	<button type="button" data-submit-tierlist onclick={submitTierlist} disabled={!restored || submitting || rankedCount === 0 || !dirty} class="rounded-lg bg-lime-300 px-5 py-2.5 text-sm font-semibold text-zinc-950 hover:bg-lime-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-300 disabled:opacity-40">{submitting ? 'Submitting...' : submittedAt ? 'Update submission' : 'Submit tierlist'}</button>
+</div>
+<p role="status" class="mt-3 text-sm {submitFailed ? 'text-red-300' : 'text-lime-300'}">{submitMessage}</p>
+<p class="mt-3 text-xs text-zinc-500">{storageAvailable ? 'Unsubmitted changes are saved automatically in this browser.' : 'Browser storage is unavailable. You can still submit, but unsaved changes will be lost when you leave.'}</p>
+
+

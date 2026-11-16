@@ -2,10 +2,11 @@
 	import ProfileAvatar from './ProfileAvatar.svelte';
 	import type { CardMember } from './MemberCard.svelte';
 
-	let { member, selected = false, dragging = false, onselect, ondragstart, ondragend }: {
+	let { member, selected = false, dragging = false, disabled = false, onselect, ondragstart, ondragend }: {
 		member: CardMember;
 		selected?: boolean;
 		dragging?: boolean;
+		disabled?: boolean;
 		onselect: () => void;
 		ondragstart: (event: DragEvent) => void;
 		ondragend: () => void;
@@ -19,7 +20,8 @@
 
 <button
 	type="button"
-	draggable="true"
+	draggable={!disabled}
+	{disabled}
 	data-member-id={member.id}
 	aria-pressed={selected}
 	aria-label={`Select ${description || 'member'} to place in a tier`}
