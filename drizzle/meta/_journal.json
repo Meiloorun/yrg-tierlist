@@ -15,6 +15,13 @@
       "when": 1794672713503,
       "tag": "0001_member_profile_images",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1794794111664,
+      "tag": "0002_admin_auth",
+      "breakpoints": true
     }
   ]
 }

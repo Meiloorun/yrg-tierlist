@@ -1,21 +1,20 @@
 ﻿import { error, fail } from '@sveltejs/kit';
-import { dev } from '$app/env';
+import { requireAdmin } from '#lib/server/admin-auth.ts';
 import { createMember, deleteMember, listMembers, updateMember, MemberError } from '#lib/server/members.ts';
 import { pullProfilePicture } from '#lib/server/member-profile-picture.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async () => {
+export const load: PageServerLoad = async ({ locals }) => {
 	try {
-		return { members: await listMembers(), canAddMembers: dev };
+		return { members: await listMembers(), canAddMembers: Boolean(locals.admin) };
 	} catch {
 		error(503, 'Members are temporarily unavailable. Please try again shortly.');
 	}
 };
 
 export const actions: Actions = {
-	create: async ({ request }) => {
-		// Replace this development-only gate with an admin session check when auth is added.
-		if (!dev) return fail(403, { message: 'Adding members requires admin access.' });
+	create: async ({ request, locals }) => {
+		requireAdmin(locals);
 		const form = await request.formData();
 		const twitchUsername = form.get('twitchUsername');
 		const twitterUsername = form.get('twitterUsername');
@@ -46,8 +45,8 @@ export const actions: Actions = {
 			return fail(500, { message: 'Unable to add the member. Please try again.' });
 		}
 	},
-	update: async ({ request }) => {
-		if (!dev) return fail(403, { message: 'Editing members requires admin access.' });
+	update: async ({ request, locals }) => {
+		requireAdmin(locals);
 		const form = await request.formData();
 		const id = form.get('id');
 		const twitchUsername = form.get('twitchUsername');
@@ -68,8 +67,8 @@ export const actions: Actions = {
 			return fail(500, { message: 'Unable to update the member. Please try again.' });
 		}
 	},
-	delete: async ({ request }) => {
-		if (!dev) return fail(403, { message: 'Deleting members requires admin access.' });
+	delete: async ({ request, locals }) => {
+		requireAdmin(locals);
 		const form = await request.formData();
 		const id = form.get('id');
 		if (typeof id !== 'string') return fail(400, { message: 'Provide a valid member ID.' });
@@ -82,8 +81,8 @@ export const actions: Actions = {
 			return fail(500, { message: 'Unable to delete the member. Please try again.' });
 		}
 	},
-	pullPicture: async ({ request }) => {
-		if (!dev) return fail(403, { message: 'Updating pictures requires admin access.' });
+	pullPicture: async ({ request, locals }) => {
+		requireAdmin(locals);
 		const form = await request.formData();
 		const username = form.get('username');
 		const platform = form.get('platform');
@@ -99,3 +98,4 @@ export const actions: Actions = {
 		}
 	}
 };
+

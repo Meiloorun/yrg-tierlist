@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { check, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { boolean, check, index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
 export const members = pgTable(
 	'members',
@@ -19,3 +19,27 @@ export const members = pgTable(
 		uniqueIndex('members_twitter_username_unique').on(sql`lower(${table.twitterUsername})`)
 	]
 );
+
+export const adminUsers = pgTable('admin_users', {
+	id: uuid('id').defaultRandom().primaryKey(),
+	username: text('username').notNull(),
+	passwordHash: text('password_hash').notNull(),
+	active: boolean('active').default(true).notNull(),
+	createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
+}, (table) => [
+	uniqueIndex('admin_users_username_unique').on(sql`lower(${table.username})`),
+	check('admin_users_username_format', sql`${table.username} ~ '^[a-zA-Z0-9_][a-zA-Z0-9_.-]{2,63}$'`)
+]);
+
+export const adminSessions = pgTable('admin_sessions', {
+	id: text('id').primaryKey(),
+	adminUserId: uuid('admin_user_id').notNull().references(() => adminUsers.id, { onDelete: 'cascade' }),
+	passwordFingerprint: text('password_fingerprint').notNull(),
+	expiresAt: timestamp('expires_at', { withTimezone: true }).notNull()
+}, (table) => [index('admin_sessions_user_idx').on(table.adminUserId)]);
+
+export const adminLoginLimits = pgTable('admin_login_limits', {
+	key: text('key').primaryKey(),
+	attempts: integer('attempts').notNull(),
+	resetAt: timestamp('reset_at', { withTimezone: true }).notNull()
+});
