@@ -15,7 +15,7 @@
 <div class="relative shrink-0">
 	<div class="flex items-center justify-center overflow-hidden rounded-full border border-white/10 bg-zinc-800 font-bold text-zinc-300 {compact ? 'size-8 text-[10px]' : 'size-12 text-sm'}">
 		{#if imageUrl && failedImageUrl !== imageUrl}
-			<img src={imageUrl} {alt} width={compact ? 32 : 48} height={compact ? 32 : 48} loading="lazy" decoding="async" class="size-full object-cover" onerror={() => { failedImageUrl = imageUrl; }} />
+			<img src={imageUrl} {alt} draggable="false" width={compact ? 32 : 48} height={compact ? 32 : 48} loading="lazy" decoding="async" class="size-full object-cover" onerror={() => { failedImageUrl = imageUrl; }} />
 		{:else}
 			<span role={alt ? 'img' : undefined} aria-label={alt || undefined} aria-hidden={alt ? undefined : true}>{initials}</span>
 		{/if}
