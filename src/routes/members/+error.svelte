@@ -1,9 +1,13 @@
+<script lang="ts">
+	import CommunityLabel from '#lib/components/CommunityLabel.svelte';
+</script>
+
 <svelte:head>
 	<title>Members unavailable · YRG Tierlist</title>
 </svelte:head>
 
 <main class="mx-auto max-w-page px-5 py-20 sm:px-8">
-	<p class="mb-3 text-sm font-bold tracking-[0.25em] text-accent">YRG COMMUNITY</p>
+	<p class="mb-3 text-sm font-bold tracking-[0.25em] text-accent"><CommunityLabel /></p>
 	<h1 class="text-3xl font-black tracking-tight">We couldn't load the members</h1>
 	<p class="mt-4 text-muted">The roster is temporarily unavailable. Please try again shortly.</p>
 	<div class="mt-8 flex flex-wrap gap-5">

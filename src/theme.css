@@ -27,8 +27,8 @@
 	--color-border-hover: #a1a1aa;
 
 	/* Primary actions, links, selection and keyboard focus */
-	--color-accent: #bef264;
-	--color-accent-hover: #d9f99d;
+	--color-accent: #7a0707;
+	--color-accent-hover: #c5000a;
 	--color-on-accent: #09090b;
 	--color-focus: var(--color-accent);
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import CommunityLabel from '#lib/components/CommunityLabel.svelte';
 	import { MemberCard } from '#lib';
 	import AddMemberDialog from '#lib/components/AddMemberDialog.svelte';
 	import type { PageProps } from './$types';
@@ -24,7 +25,7 @@
 <main class="mx-auto max-w-page px-5 py-12 sm:px-8 sm:py-20">
 	<a href="/" class="inline-flex rounded-sm text-sm text-muted hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus">← Back to tierlist</a>
 	<header class="mt-10 mb-8">
-		<p class="mb-3 text-sm font-bold tracking-[0.25em] text-accent">YRG COMMUNITY</p>
+		<p class="mb-3 text-sm font-bold tracking-[0.25em] text-accent"><CommunityLabel /></p>
 		<div class="flex flex-wrap items-center gap-4">
 			<h1 class="text-4xl font-black tracking-tight sm:text-5xl">The members</h1>
 			<span class="rounded-full border border-border bg-surface px-3 py-1 text-sm text-secondary">

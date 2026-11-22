@@ -1,4 +1,5 @@
 <script lang="ts">
+	import CommunityLabel from '#lib/components/CommunityLabel.svelte';
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import PlatformIcon from './PlatformIcon.svelte';
 
@@ -58,7 +59,7 @@
 	<div class="p-6 sm:p-8">
 		<div class="flex items-start justify-between gap-4">
 			<div>
-				<p class="mb-2 text-xs font-bold tracking-[0.2em] text-accent">YRG COMMUNITY</p>
+				<p class="mb-2 text-xs font-bold tracking-[0.2em] text-accent"><CommunityLabel /></p>
 				<h2 id="add-member-title" class="text-2xl font-bold tracking-tight">Add a member</h2>
 			</div>
 			<button type="button" aria-label="Close add member" disabled={pending} onclick={() => dialog.close()} class="rounded-lg p-2 text-muted hover:bg-raised hover:text-foreground focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-40">
