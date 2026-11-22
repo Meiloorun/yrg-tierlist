@@ -13,14 +13,14 @@
 </script>
 
 <div class="relative shrink-0">
-	<div class="flex items-center justify-center overflow-hidden rounded-full border border-white/10 bg-zinc-800 font-bold text-zinc-300 {compact ? 'size-8 text-[10px]' : 'size-12 text-sm'}">
+	<div class="flex items-center justify-center overflow-hidden rounded-full border border-overlay/10 bg-raised font-bold text-secondary {compact ? 'size-8 text-caption' : 'size-12 text-sm'}">
 		{#if imageUrl && failedImageUrl !== imageUrl}
 			<img src={imageUrl} {alt} draggable="false" width={compact ? 32 : 48} height={compact ? 32 : 48} loading="lazy" decoding="async" class="size-full object-cover" onerror={() => { failedImageUrl = imageUrl; }} />
 		{:else}
 			<span role={alt ? 'img' : undefined} aria-label={alt || undefined} aria-hidden={alt ? undefined : true}>{initials}</span>
 		{/if}
 	</div>
-	<span class="absolute -right-1 -bottom-1 rounded-md border border-zinc-700 bg-zinc-900 {compact ? 'p-0.5' : 'p-1'} {platform === 'twitch' ? 'text-violet-300' : 'text-sky-300'}">
+	<span class="absolute -right-1 -bottom-1 rounded-md border border-border bg-surface {compact ? 'p-0.5' : 'p-1'} {platform === 'twitch' ? 'text-twitch' : 'text-twitter'}">
 		<PlatformIcon {platform} />
 	</span>
 </div>

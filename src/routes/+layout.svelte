@@ -11,12 +11,12 @@
 </svelte:head>
 
 {#if data.admin}
-	<div class="border-b border-lime-300/20 bg-lime-300/5">
-		<div class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-5 py-3 text-sm sm:px-8">
-			<p class="text-lime-300">Admin <span class="text-zinc-300">· {data.admin.username}</span></p>
+	<div class="border-b border-accent/20 bg-accent/5">
+		<div class="mx-auto flex max-w-page flex-wrap items-center justify-between gap-3 px-5 py-3 text-sm sm:px-8">
+			<p class="text-accent">Admin <span class="text-secondary">· {data.admin.username}</span></p>
 			<div class="flex items-center gap-4">
-				<a href="/members" class="rounded text-zinc-300 hover:text-lime-300 focus-visible:outline-2 focus-visible:outline-lime-300">Manage members</a>
-				<form method="POST" action="/admin/logout"><button type="submit" class="rounded text-zinc-400 hover:text-zinc-100 focus-visible:outline-2 focus-visible:outline-lime-300">Sign out</button></form>
+				<a href="/members" class="rounded-sm text-secondary hover:text-accent focus-visible:outline-2 focus-visible:outline-focus">Manage members</a>
+				<form method="POST" action="/admin/logout"><button type="submit" class="rounded-sm text-muted hover:text-content focus-visible:outline-2 focus-visible:outline-focus">Sign out</button></form>
 			</div>
 		</div>
 	</div>

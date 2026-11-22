@@ -1,4 +1,4 @@
-﻿<script lang="ts">
+<script lang="ts">
 	import { onMount } from 'svelte';
 	import { TIERS, cleanPlacements, readDraft, placementSignature, DRAFT_STORAGE_KEY, type Tier, type Placements } from '#lib/tierlist.ts';
 	import TierMember from './TierMember.svelte';
@@ -143,14 +143,14 @@
 </script>
 
 <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-	<p class="text-sm text-zinc-400">{rankedCount} of {roster.length} ranked</p>
-	<button type="button" disabled={!restored || submitting || rankedCount === 0} onclick={resetList} class="rounded-lg border border-zinc-700 px-3 py-2 text-xs font-semibold text-zinc-300 hover:border-zinc-400 focus-visible:outline-2 focus-visible:outline-lime-300 disabled:opacity-40">Reset tierlist</button>
+	<p class="text-sm text-muted">{rankedCount} of {roster.length} ranked</p>
+	<button type="button" disabled={!restored || submitting || rankedCount === 0} onclick={resetList} class="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-secondary hover:border-border-hover focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-40">Reset tierlist</button>
 </div>
 
-<p class="mb-4 text-sm text-zinc-400">Drag members into a tier, or select a member and tap a tier letter.</p>
-<p role="status" class="mb-4 min-h-5 text-sm text-lime-300">{announcement}</p>
+<p class="mb-4 text-sm text-muted">Drag members into a tier, or select a member and tap a tier letter.</p>
+<p role="status" class="mb-4 min-h-5 text-sm text-accent">{announcement}</p>
 
-<section aria-label="Community tierlist" class="overflow-hidden rounded-xl border border-zinc-700">
+<section aria-label="Community tierlist" class="overflow-hidden rounded-xl border border-border">
 	{#each tiers as tier (tier.label)}
 		{@const ranked = board.ranked.get(tier.label) ?? []}
 		<section
@@ -158,16 +158,16 @@
 			ondragover={(event) => dragOver(event, tier.label)}
 			ondrop={(event) => drop(event, tier.label)}
 			ondragleave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) dropTarget = null; }}
-			class="flex min-h-24 border-b border-zinc-700 last:border-b-0 {dropTarget === tier.label ? 'bg-lime-300/15' : 'bg-zinc-900/60'}"
+			class="flex min-h-24 border-b border-border last:border-b-0 {dropTarget === tier.label ? 'bg-accent/15' : 'bg-surface/60'}"
 		>
-			<button type="button" disabled={!selected || submitting || !restored} onclick={() => place(selectedId, tier.label)} aria-label={selected ? `Place ${selected.twitchUsername ?? selected.twitterUsername} in ${tier.label} tier` : `${tier.label} tier. Select a member to place them here.`} class="{tier.color} w-14 shrink-0 text-2xl font-black text-zinc-950 focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-zinc-950 sm:w-20">
+			<button type="button" disabled={!selected || submitting || !restored} onclick={() => place(selectedId, tier.label)} aria-label={selected ? `Place ${selected.twitchUsername ?? selected.twitterUsername} in ${tier.label} tier` : `${tier.label} tier. Select a member to place them here.`} class="{tier.color} w-14 shrink-0 text-2xl font-black text-on-tier focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-on-tier sm:w-20">
 				{tier.label}
 			</button>
 			<div class="flex min-w-0 flex-1 flex-wrap items-center gap-2 p-3">
 				{#each ranked as member (member.id)}
 					<TierMember {member} disabled={!restored || submitting} selected={selectedId === member.id} dragging={draggingId === member.id} onselect={() => selectMember(member)} ondragstart={(event) => startDrag(event, member)} ondragend={endDrag} />
 				{:else}
-					<p class="text-xs text-zinc-500">{selected ? `Tap ${tier.label} to place your selected member` : 'Drag members here'}</p>
+					<p class="text-xs text-subtle">{selected ? `Tap ${tier.label} to place your selected member` : 'Drag members here'}</p>
 				{/each}
 			</div>
 		</section>
@@ -179,30 +179,30 @@
 	ondragover={(event) => dragOver(event, 'pool')}
 	ondrop={(event) => drop(event, 'pool')}
 	ondragleave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) dropTarget = null; }}
-	class="mt-8 rounded-2xl border border-dashed p-4 sm:p-5 {dropTarget === 'pool' ? 'border-lime-300 bg-lime-300/10' : 'border-zinc-700 bg-zinc-900/40'}"
+	class="mt-8 rounded-2xl border border-dashed p-4 sm:p-5 {dropTarget === 'pool' ? 'border-accent bg-accent/10' : 'border-border bg-surface/40'}"
 >
 	<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-		<h2 id="member-pool-title" class="text-lg font-bold">Members <span class="ml-2 text-sm font-normal text-zinc-400">{unranked.length} unranked</span></h2>
+		<h2 id="member-pool-title" class="text-lg font-bold">Members <span class="ml-2 text-sm font-normal text-muted">{unranked.length} unranked</span></h2>
 		{#if selected && placements[selected.id]}
-			<button type="button" disabled={submitting || !restored} onclick={() => place(selectedId, 'pool')} class="rounded-lg border border-zinc-600 px-3 py-2 text-xs font-semibold text-zinc-300 hover:text-lime-300 focus-visible:outline-2 focus-visible:outline-lime-300">Return selected member here</button>
+			<button type="button" disabled={submitting || !restored} onclick={() => place(selectedId, 'pool')} class="rounded-lg border border-border-strong px-3 py-2 text-xs font-semibold text-secondary hover:text-accent focus-visible:outline-2 focus-visible:outline-focus">Return selected member here</button>
 		{/if}
 	</div>
 	<div class="flex flex-wrap gap-3">
 		{#each unranked as member (member.id)}
 			<TierMember {member} disabled={!restored || submitting} selected={selectedId === member.id} dragging={draggingId === member.id} onselect={() => selectMember(member)} ondragstart={(event) => startDrag(event, member)} ondragend={endDrag} />
 		{:else}
-			<p class="py-4 text-sm text-zinc-400">{roster.length ? 'Everyone is ranked. Drag a member back here to unrank them.' : 'No members have been added yet.'}</p>
+			<p class="py-4 text-sm text-muted">{roster.length ? 'Everyone is ranked. Drag a member back here to unrank them.' : 'No members have been added yet.'}</p>
 		{/each}
 	</div>
 </section>
-<div class="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-zinc-700 bg-zinc-900/50 p-4">
+<div class="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-surface/50 p-4">
 	<div class="text-sm">
-		<p class="text-zinc-300">{dirty ? 'You have an unsubmitted draft.' : submittedAt ? 'Your latest tierlist is submitted.' : 'Rank members, then submit your tierlist.'}</p>
-		<p class="mt-1 text-xs text-zinc-500">Unranked members are excluded. Submitting again replaces this browser's previous ranking.</p>
+		<p class="text-secondary">{dirty ? 'You have an unsubmitted draft.' : submittedAt ? 'Your latest tierlist is submitted.' : 'Rank members, then submit your tierlist.'}</p>
+		<p class="mt-1 text-xs text-subtle">Unranked members are excluded. Submitting again replaces this browser's previous ranking.</p>
 	</div>
-	<button type="button" data-submit-tierlist onclick={submitTierlist} disabled={!restored || submitting || rankedCount === 0 || !dirty} class="rounded-lg bg-lime-300 px-5 py-2.5 text-sm font-semibold text-zinc-950 hover:bg-lime-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-300 disabled:opacity-40">{submitting ? 'Submitting...' : submittedAt ? 'Update submission' : 'Submit tierlist'}</button>
+	<button type="button" data-submit-tierlist onclick={submitTierlist} disabled={!restored || submitting || rankedCount === 0 || !dirty} class="rounded-lg bg-accent px-5 py-2.5 text-sm font-semibold text-on-accent hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-40">{submitting ? 'Submitting...' : submittedAt ? 'Update submission' : 'Submit tierlist'}</button>
 </div>
-<p role="status" class="mt-3 text-sm {submitFailed ? 'text-red-300' : 'text-lime-300'}">{submitMessage}</p>
-<p class="mt-3 text-xs text-zinc-500">{storageAvailable ? 'Unsubmitted changes are saved automatically in this browser.' : 'Browser storage is unavailable. You can still submit, but unsaved changes will be lost when you leave.'}</p>
+<p role="status" class="mt-3 text-sm {submitFailed ? 'text-danger-text' : 'text-accent'}">{submitMessage}</p>
+<p class="mt-3 text-xs text-subtle">{storageAvailable ? 'Unsubmitted changes are saved automatically in this browser.' : 'Browser storage is unavailable. You can still submit, but unsaved changes will be lost when you leave.'}</p>
 
 

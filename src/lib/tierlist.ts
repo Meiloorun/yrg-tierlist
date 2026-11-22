@@ -1,7 +1,7 @@
 export const TIER_LABELS = ['S', 'A', 'B', 'C', 'D', 'WHO?'] as const;
 export type Tier = typeof TIER_LABELS[number];
 const TIER_COLORS: Record<Tier, string> = {
-	S: 'bg-red-300', A: 'bg-orange-300', B: 'bg-amber-200', C: 'bg-lime-200', D: 'bg-emerald-200', 'WHO?': 'bg-sky-300'
+	S: 'bg-tier-s', A: 'bg-tier-a', B: 'bg-tier-b', C: 'bg-tier-c', D: 'bg-tier-d', 'WHO?': 'bg-tier-unknown'
 };
 export const TIERS = TIER_LABELS.map((label) => ({ label, color: TIER_COLORS[label] }));
 export type Placements = Partial<Record<string, Tier>>;

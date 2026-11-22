@@ -1,11 +1,11 @@
 @import 'tailwindcss';
+@import '../theme.css';
 
 @layer base {
 	:root {
-		font-family: Arial, Helvetica, sans-serif;
-		color-scheme: dark;
-		background: #09090b;
-		color: #fafafa;
+		font-family: var(--font-sans);
+		background: var(--color-canvas);
+		color: var(--color-foreground);
 	}
 
 	body {

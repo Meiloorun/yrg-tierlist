@@ -1,4 +1,4 @@
-﻿<script lang="ts">
+<script lang="ts">
 	import { deserialize, enhance, type SubmitFunction } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
 	import { onMount, untrack } from 'svelte';
@@ -104,36 +104,36 @@
 			<div class="min-w-0">
 				<div class="mb-3 flex items-center gap-2">
 					<ProfileAvatar {platform} username={savedUsername} {imageUrl} compact alt={`Current ${label} profile picture`} />
-					<label for={`edit-${platform}-${member.id}`} class="text-xs {platform === 'twitch' ? 'text-violet-300' : 'text-sky-300'}">{label}</label>
+					<label for={`edit-${platform}-${member.id}`} class="text-xs {platform === 'twitch' ? 'text-twitch' : 'text-twitter'}">{label}</label>
 				</div>
 				{#if platform === 'twitch'}
-					<input bind:this={firstInput} bind:value={drafts[platform]} id={`edit-${platform}-${member.id}`} name={`${platform}Username`} placeholder="@username" autocomplete="off" autocapitalize="none" spellcheck="false" pattern="@?[A-Za-z0-9_]+" title="Use a username, with an optional @ prefix." aria-describedby={`edit-error-${member.id}`} class="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-2 py-2 text-xs focus-visible:outline-2 focus-visible:outline-violet-300" />
+					<input bind:this={firstInput} bind:value={drafts[platform]} id={`edit-${platform}-${member.id}`} name={`${platform}Username`} placeholder="@username" autocomplete="off" autocapitalize="none" spellcheck="false" pattern="@?[A-Za-z0-9_]+" title="Use a username, with an optional @ prefix." aria-describedby={`edit-error-${member.id}`} class="w-full rounded-lg border border-border bg-canvas px-2 py-2 text-xs focus-visible:outline-2 focus-visible:outline-twitch" />
 				{:else}
-					<input bind:value={drafts[platform]} id={`edit-${platform}-${member.id}`} name={`${platform}Username`} placeholder="@username" autocomplete="off" autocapitalize="none" spellcheck="false" pattern="@?[A-Za-z0-9_]+" title="Use a username, with an optional @ prefix." aria-describedby={`edit-error-${member.id}`} class="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-2 py-2 text-xs focus-visible:outline-2 focus-visible:outline-sky-300" />
+					<input bind:value={drafts[platform]} id={`edit-${platform}-${member.id}`} name={`${platform}Username`} placeholder="@username" autocomplete="off" autocapitalize="none" spellcheck="false" pattern="@?[A-Za-z0-9_]+" title="Use a username, with an optional @ prefix." aria-describedby={`edit-error-${member.id}`} class="w-full rounded-lg border border-border bg-canvas px-2 py-2 text-xs focus-visible:outline-2 focus-visible:outline-twitter" />
 				{/if}
-				<button type="button" disabled={busy || !savedUsername || changed} onclick={() => updatePicture(platform)} aria-label={`Update ${label} profile picture`} aria-describedby={`picture-status-${platform}-${member.id}`} class="mt-2 w-full rounded-lg border border-zinc-700 px-2 py-2 text-xs font-medium text-zinc-300 hover:bg-zinc-800 focus-visible:outline-2 focus-visible:outline-lime-300 disabled:cursor-not-allowed disabled:opacity-40">
+				<button type="button" disabled={busy || !savedUsername || changed} onclick={() => updatePicture(platform)} aria-label={`Update ${label} profile picture`} aria-describedby={`picture-status-${platform}-${member.id}`} class="mt-2 w-full rounded-lg border border-border px-2 py-2 text-xs font-medium text-secondary hover:bg-raised focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-40">
 					{picturePending === platform ? 'Updating...' : 'Update picture'}
 				</button>
-				<p id={`picture-status-${platform}-${member.id}`} role="status" class="mt-1 text-[11px] {pictureFeedback[platform].error ? 'text-red-300' : 'text-zinc-400'}">
+				<p id={`picture-status-${platform}-${member.id}`} role="status" class="mt-1 text-caption-lg {pictureFeedback[platform].error ? 'text-danger-text' : 'text-muted'}">
 					{#if changed}Save this username first.{:else if !savedUsername}Save a username to add a picture.{:else}{pictureFeedback[platform].message}{/if}
 				</p>
 			</div>
 		{/each}
 	</fieldset>
-	<p id={`edit-error-${member.id}`} role="alert" class="mt-2 text-xs text-red-300">{message}</p>
+	<p id={`edit-error-${member.id}`} role="alert" class="mt-2 text-xs text-danger-text">{message}</p>
 	{#if confirmDelete}
-		<div class="mt-3 rounded-lg border border-red-400/30 bg-red-400/5 p-3">
-			<p class="text-xs leading-relaxed text-red-200">Permanently delete @{member.twitchUsername ?? member.twitterUsername}? This cannot be undone.</p>
+		<div class="mt-3 rounded-lg border border-danger/30 bg-danger/5 p-3">
+			<p class="text-xs leading-relaxed text-danger-soft">Permanently delete @{member.twitchUsername ?? member.twitterUsername}? This cannot be undone.</p>
 			<div class="mt-3 flex flex-wrap justify-end gap-2">
-				<button type="button" disabled={busy} onclick={() => { confirmDelete = false; message = ''; }} class="rounded-lg border border-zinc-700 px-3 py-1.5 text-xs font-semibold text-zinc-300 hover:bg-zinc-800 focus-visible:outline-2 focus-visible:outline-lime-300 disabled:opacity-50">Keep member</button>
-				<button type="submit" formaction="/members?/delete" formnovalidate disabled={busy} class="rounded-lg bg-red-400 px-3 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-red-300 focus-visible:outline-2 focus-visible:outline-red-300 disabled:opacity-50">{deleting ? 'Deleting...' : 'Delete member'}</button>
+				<button type="button" disabled={busy} onclick={() => { confirmDelete = false; message = ''; }} class="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-secondary hover:bg-raised focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-50">Keep member</button>
+				<button type="submit" formaction="/members?/delete" formnovalidate disabled={busy} class="rounded-lg bg-danger px-3 py-1.5 text-xs font-semibold text-on-danger hover:bg-danger-hover focus-visible:outline-2 focus-visible:outline-danger-text disabled:opacity-50">{deleting ? 'Deleting...' : 'Delete member'}</button>
 			</div>
 		</div>
 	{:else}
 		<div class="mt-3 flex flex-wrap justify-end gap-2">
-			<button type="button" disabled={busy} onclick={() => { confirmDelete = true; message = ''; }} class="mr-auto rounded-lg px-3 py-1.5 text-xs font-semibold text-red-300 hover:bg-red-400/10 focus-visible:outline-2 focus-visible:outline-red-300 disabled:opacity-50">Delete</button>
-			<button type="button" disabled={busy} onclick={oncancel} class="rounded-lg border border-zinc-700 px-3 py-1.5 text-xs font-semibold text-zinc-300 hover:bg-zinc-800 focus-visible:outline-2 focus-visible:outline-lime-300 disabled:opacity-50">Cancel</button>
-			<button type="submit" disabled={busy} class="rounded-lg bg-lime-300 px-3 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-lime-200 focus-visible:outline-2 focus-visible:outline-lime-300 disabled:cursor-wait disabled:opacity-50">{pending ? 'Saving...' : 'Save'}</button>
+			<button type="button" disabled={busy} onclick={() => { confirmDelete = true; message = ''; }} class="mr-auto rounded-lg px-3 py-1.5 text-xs font-semibold text-danger-text hover:bg-danger/10 focus-visible:outline-2 focus-visible:outline-danger-text disabled:opacity-50">Delete</button>
+			<button type="button" disabled={busy} onclick={oncancel} class="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-secondary hover:bg-raised focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-50">Cancel</button>
+			<button type="submit" disabled={busy} class="rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-on-accent hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-wait disabled:opacity-50">{pending ? 'Saving...' : 'Save'}</button>
 		</div>
 	{/if}
 </form>
