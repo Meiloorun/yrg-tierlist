@@ -3,6 +3,7 @@ import { getDb } from './db';
 import { members } from './db/schema';
 import { parseMemberInput, rethrowMemberError, validateMemberId } from './member-input';
 import type { MemberInput } from './member-input';
+import { invalidateGlobalStats } from './stats.ts';
 
 export { MemberError } from './member-input';
 export type { MemberInput } from './member-input';
@@ -46,5 +47,6 @@ export async function updateMember(id: string, input: MemberInput): Promise<Memb
 export async function deleteMember(id: string): Promise<Member | null> {
 	validateMemberId(id);
 	const [member] = await getDb().delete(members).where(eq(members.id, id)).returning();
+	if (member) invalidateGlobalStats();
 	return member ?? null;
 }

@@ -2,6 +2,7 @@ import { eq, inArray, sql } from 'drizzle-orm';
 import { getDb } from './db/index.ts';
 import { members, submissions, submissionPlacements } from './db/schema.ts';
 import { isMemberId, isTier, type Placements } from '../tierlist.ts';
+import { invalidateGlobalStats } from './stats.ts';
 
 export class SubmissionError extends Error {
 	readonly status: number;
@@ -35,7 +36,7 @@ export async function getSubmission(browserId: string) {
 
 export async function saveSubmission(browserId: string, input: unknown) {
 	const placements = validateSubmission(input);
-	return getDb().transaction(async (tx) => {
+	const saved = await getDb().transaction(async (tx) => {
 		const ids = Object.keys(placements);
 		const current = await tx.select({ id: members.id }).from(members).where(inArray(members.id, ids));
 		if (current.length !== ids.length) throw new SubmissionError(400, 'The member roster has changed. Refresh the page and review your tierlist.');
@@ -49,4 +50,7 @@ export async function saveSubmission(browserId: string, input: unknown) {
 		await tx.insert(submissionPlacements).values(ids.map((memberId) => ({ submissionId: submission.id, memberId, tier: placements[memberId]! })));
 		return { id: submission.id, updatedAt: submission.updatedAt.toISOString(), placements };
 	});
+	// Only invalidate once the transaction has successfully committed.
+	invalidateGlobalStats();
+	return saved;
 }
