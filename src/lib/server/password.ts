@@ -10,7 +10,7 @@ function derive(password: string, salt: string): Promise<Buffer> {
 }
 
 export async function hashPassword(password: string): Promise<string> {
-	if (password.length < 12 || password.length > 1024) throw new Error('Use a password between 12 and 1024 characters.');
+	if (password.length < 8 || password.length > 1024) throw new Error('Use a password between 8 and 1024 characters.');
 	const salt = randomBytes(32).toString('hex');
 	return `scrypt$${salt}$${(await derive(password, salt)).toString('hex')}`;
 }
