@@ -36,6 +36,7 @@
 			{/if}
 		</div>
 		<p class="mt-4 text-muted">Find familiar faces and check out their profiles.</p>
+	<a href="/stats" class="mt-4 inline-flex rounded-lg border border-border px-4 py-2 text-sm font-semibold text-secondary hover:border-accent hover:text-accent focus-visible:outline-2 focus-visible:outline-focus">Community stats</a>
 	</header>
 	<p role="status" class="mb-4 text-sm text-accent">{notice}</p>
 	{#if data.canAddMembers}

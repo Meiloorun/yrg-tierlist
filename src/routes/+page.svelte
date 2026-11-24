@@ -17,6 +17,7 @@
 		<h1 class="text-4xl font-black tracking-tight sm:text-6xl">The Ultimate YRG Community Tierlist</h1>
 		<p class="mt-4 max-w-xl text-base leading-relaxed text-muted">Rank the comm, finally including twitch chatters.</p>
 		<a href="/members" class="mt-6 inline-flex rounded-lg border border-border bg-surface px-4 py-2 text-sm font-semibold text-content hover:border-accent hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus">Browse members →</a>
+	<a href="/stats" class="ml-3 mt-4 inline-flex rounded-lg border border-border px-4 py-2 text-sm font-semibold text-secondary hover:border-accent hover:text-accent focus-visible:outline-2 focus-visible:outline-focus">Community stats</a>
 	</header>
 	<TierList members={data.members} submission={data.submission} />
 	<footer class="mt-8 text-xs text-subtle"><a href="https://unavatar.io" class="rounded-sm hover:text-secondary focus-visible:outline-2 focus-visible:outline-focus">Avatars provided by Unavatar</a></footer>
