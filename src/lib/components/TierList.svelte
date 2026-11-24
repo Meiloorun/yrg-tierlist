@@ -50,6 +50,7 @@
 			snapshot = readDraft(localStorage.getItem(DRAFT_STORAGE_KEY), roster.map((member) => member.id)) ?? snapshot;
 			storageAvailable = true;
 		} catch { storageAvailable = false; }
+		selectedId = null;
 		submitting = true;
 		submitMessage = '';
 		submitFailed = false;
@@ -99,7 +100,7 @@
 	function selectMember(member: CardMember) {
 		if (!restored || submitting) return;
 		selectedId = selectedId === member.id ? null : member.id;
-		announcement = selectedId ? `Selected ${member.twitchUsername ?? member.twitterUsername}. Choose a tier, or return them to the member pool.` : 'Selection cleared.';
+		announcement = selectedId ? `Selected ${member.twitchUsername ?? member.twitterUsername}. Choose a tier from the menu, or tap a tier letter.` : 'Selection cleared.';
 	}
 
 	function place(id: string | null, tier: Tier | 'pool') {
@@ -147,7 +148,7 @@
 	<button type="button" disabled={!restored || submitting || rankedCount === 0} onclick={resetList} class="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-secondary hover:border-border-hover focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-40">Reset tierlist</button>
 </div>
 
-<p class="mb-4 text-sm text-muted">Drag members into a tier, or select a member and tap a tier letter.</p>
+<p class="mb-4 text-sm text-muted">Drag members into a tier, or tap a member to choose a tier from the menu.</p>
 <p role="status" class="mb-4 min-h-5 text-sm text-accent">{announcement}</p>
 
 <section aria-label="Community tierlist" class="overflow-hidden rounded-xl border border-border">
@@ -165,7 +166,7 @@
 			</button>
 			<div class="flex min-w-0 flex-1 flex-wrap items-center gap-2 p-3">
 				{#each ranked as member (member.id)}
-					<TierMember {member} disabled={!restored || submitting} selected={selectedId === member.id} dragging={draggingId === member.id} onselect={() => selectMember(member)} ondragstart={(event) => startDrag(event, member)} ondragend={endDrag} />
+					<TierMember {member} currentTier={placements[member.id]} onplace={(tier) => place(member.id, tier)} disabled={!restored || submitting} selected={selectedId === member.id} dragging={draggingId === member.id} onselect={() => selectMember(member)} ondragstart={(event) => startDrag(event, member)} ondragend={endDrag} />
 				{:else}
 					<p class="text-xs text-subtle">{selected ? `Tap ${tier.label} to place your selected member` : 'Drag members here'}</p>
 				{/each}
@@ -189,7 +190,7 @@
 	</div>
 	<div class="flex flex-wrap gap-3">
 		{#each unranked as member (member.id)}
-			<TierMember {member} disabled={!restored || submitting} selected={selectedId === member.id} dragging={draggingId === member.id} onselect={() => selectMember(member)} ondragstart={(event) => startDrag(event, member)} ondragend={endDrag} />
+			<TierMember {member} currentTier={placements[member.id]} onplace={(tier) => place(member.id, tier)} disabled={!restored || submitting} selected={selectedId === member.id} dragging={draggingId === member.id} onselect={() => selectMember(member)} ondragstart={(event) => startDrag(event, member)} ondragend={endDrag} />
 		{:else}
 			<p class="py-4 text-sm text-muted">{roster.length ? 'Everyone is ranked. Drag a member back here to unrank them.' : 'No members have been added yet.'}</p>
 		{/each}
