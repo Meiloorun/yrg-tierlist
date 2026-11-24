@@ -20,9 +20,9 @@ function normalizeUsername(value: unknown): string | null {
 	if (typeof value !== 'string') {
 		throw new MemberError('INVALID_INPUT', 'Usernames must be strings or null.');
 	}
-	const username = value.trim().replace(/^@/, '').toLowerCase();
+	const username = value.trim().replace(/^@/, '');
 	if (!username) return null;
-	if (!/^[a-z0-9_]+$/.test(username)) {
+	if (!/^[a-z0-9_]+$/i.test(username)) {
 		throw new MemberError('INVALID_INPUT', 'Enter a username using letters, numbers, or underscores, rather than a profile URL.');
 	}
 	return username;

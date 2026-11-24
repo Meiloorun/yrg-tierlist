@@ -12,7 +12,7 @@ export async function pullProfilePicture(username: string, platform: ProfilePlat
 		throw new MemberError('INVALID_INPUT', 'Choose Twitch or Twitter to pull a profile picture.');
 	}
 	const usernameField = platform === 'twitch' ? 'twitchUsername' : 'twitterUsername';
-	const normalizedUsername = parseMemberInput({ [usernameField]: username }, 'create')[usernameField]!;
+	const normalizedUsername = parseMemberInput({ [usernameField]: username }, 'create')[usernameField]!.toLowerCase();
 
 	const provider = platform === 'twitter' ? 'x' : 'twitch';
 	const endpoint = new URL(`https://unavatar.io/${provider}/${encodeURIComponent(normalizedUsername)}`);
