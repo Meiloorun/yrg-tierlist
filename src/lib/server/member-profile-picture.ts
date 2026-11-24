@@ -14,37 +14,46 @@ export async function pullProfilePicture(username: string, platform: ProfilePlat
 	const usernameField = platform === 'twitch' ? 'twitchUsername' : 'twitterUsername';
 	const normalizedUsername = parseMemberInput({ [usernameField]: username }, 'create')[usernameField]!.toLowerCase();
 
-	const provider = platform === 'twitter' ? 'x' : 'twitch';
-	const endpoint = new URL(`https://unavatar.io/${provider}/${encodeURIComponent(normalizedUsername)}`);
-	endpoint.searchParams.set('json', 'true');
-	endpoint.searchParams.set('fallback', 'false');
+	const provider = platform === 'twitch' ? 'DecAPI' : 'Unavatar';
+	const endpoint = platform === 'twitch'
+		? new URL(`https://decapi.me/twitch/avatar/${encodeURIComponent(normalizedUsername)}`)
+		: new URL(`https://unavatar.io/x/${encodeURIComponent(normalizedUsername)}`);
+	if (platform === 'twitter') {
+		endpoint.searchParams.set('json', 'true');
+		endpoint.searchParams.set('fallback', 'false');
+	}
 
 	let response: Response;
 	try {
 		response = await fetch(endpoint, {
-			headers: { accept: 'application/json' },
+			headers: { accept: platform === 'twitch' ? 'text/plain' : 'application/json' },
 			signal: AbortSignal.timeout(15_000)
 		});
 	} catch (cause) {
-		throw new Error('Unable to reach Unavatar. Please try again.', { cause });
+		throw new Error(`Unable to reach ${provider}. Please try again.`, { cause });
 	}
 	if (!response.ok) {
 		if (response.status === 404) throw new Error(`No ${platform} profile picture was found.`);
-		if (response.status === 429) throw new Error('Unavatar request limit reached. Please try again later.');
-		throw new Error(`Unavatar could not retrieve the profile picture (HTTP ${response.status}).`);
+		if (response.status === 429) throw new Error(`${provider} request limit reached. Please try again later.`);
+		throw new Error(`${provider} could not retrieve the profile picture (HTTP ${response.status}).`);
 	}
 
-	let payload: unknown;
+	let imageUrl: unknown;
 	try {
-		payload = await response.json();
+		if (platform === 'twitch') {
+			// DecAPI returns the CDN URL as plain text, including on successful lookups.
+			imageUrl = (await response.text()).trim();
+		} else {
+			// Accept both Unavatar's flat response and its success envelope.
+			const result = await response.json() as { url?: unknown; status?: unknown; data?: { url?: unknown } } | null;
+			if (result?.status !== undefined && result.status !== 'success') throw new Error('Avatar lookup failed.');
+			imageUrl = result?.status === 'success' ? result.data?.url : result?.url;
+		}
 	} catch (cause) {
-		throw new Error('Unavatar returned an invalid response.', { cause });
+		throw new Error(`${provider} returned an invalid response.`, { cause });
 	}
-	// The live avatar endpoint returns { url }; also accept the documented success envelope.
-	const result = payload as { url?: unknown; status?: unknown; data?: { url?: unknown } } | null;
-	const imageUrl = result?.status === 'success' ? result.data?.url : result?.url;
-	if ((result?.status !== undefined && result.status !== 'success') || typeof imageUrl !== 'string' || !imageUrl.trim()) {
-		throw new Error('Unavatar did not return a profile image URL.');
+	if (typeof imageUrl !== 'string' || !imageUrl.trim()) {
+		throw new Error(`${provider} did not return a profile image URL.`);
 	}
 	const imageField = platform === 'twitch' ? 'twitchProfileImageUrl' : 'twitterProfileImageUrl';
 	const values = parseMemberInput({ [imageField]: imageUrl }, 'update');

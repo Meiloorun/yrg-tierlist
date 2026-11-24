@@ -20,5 +20,8 @@
 	<a href="/stats" class="ml-3 mt-4 inline-flex rounded-lg border border-border px-4 py-2 text-sm font-semibold text-secondary hover:border-accent hover:text-accent focus-visible:outline-2 focus-visible:outline-focus">Community stats</a>
 	</header>
 	<TierList members={data.members} submission={data.submission} />
-	<footer class="mt-8 text-xs text-subtle"><a href="https://unavatar.io" class="rounded-sm hover:text-secondary focus-visible:outline-2 focus-visible:outline-focus">Avatars provided by Unavatar</a></footer>
+	<footer class="mt-8 flex flex-wrap gap-x-4 gap-y-2 text-xs text-subtle">
+		<a href="https://decapi.me" class="rounded-sm hover:text-secondary focus-visible:outline-2 focus-visible:outline-focus">Twitch avatars via DecAPI</a>
+		<a href="https://unavatar.io" class="rounded-sm hover:text-secondary focus-visible:outline-2 focus-visible:outline-focus">Twitter avatars via Unavatar</a>
+	</footer>
 </main>
