@@ -1,5 +1,5 @@
 <script lang="ts">
-	import yrgLogo from '#lib/assets/yrg.jpg';
+	import yrgLogo from '#lib/assets/yrg.png';
 </script>
 
 <span class="inline-flex items-center gap-2 align-middle">
