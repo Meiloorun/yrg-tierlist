@@ -3,6 +3,7 @@ import { getDb } from './db/index.ts';
 import { members } from './db/schema.ts';
 import type { Member } from './members.ts';
 import { MemberError, parseMemberInput } from './member-input.ts';
+import { ProfilePictureRateLimitError } from './profile-picture-errors.ts';
 
 export type ProfilePlatform = 'twitch' | 'twitter';
 
@@ -16,6 +17,7 @@ async function twitterImageExists(url: string, signal: AbortSignal): Promise<boo
 		await response.body?.cancel();
 	}
 	if (response.status === 404 || response.status === 410) return false;
+	if (response.status === 429) throw new ProfilePictureRateLimitError('Twitter image CDN', response.headers);
 	if (!response.ok || !response.headers.get('content-type')?.toLowerCase().startsWith('image/')) {
 		throw new Error('Unable to verify the Twitter profile picture. Please try again.');
 	}
@@ -56,7 +58,7 @@ export async function pullProfilePicture(username: string, platform: ProfilePlat
 		}
 		if (!response.ok) {
 			if (response.status === 404) throw new Error(`No ${platform} profile picture was found.`);
-			if (response.status === 429) throw new Error(`${provider} request limit reached. Please try again later.`);
+			if (response.status === 429) throw new ProfilePictureRateLimitError(provider, response.headers);
 			throw new Error(`${provider} could not retrieve the profile picture (HTTP ${response.status}).`);
 		}
 	
@@ -67,11 +69,13 @@ export async function pullProfilePicture(username: string, platform: ProfilePlat
 				imageUrl = (await response.text()).trim();
 			} else {
 				// Accept both Unavatar's flat response and its success envelope.
-				const result = await response.json() as { url?: unknown; status?: unknown; data?: { url?: unknown } } | null;
+				const result = await response.json() as { url?: unknown; status?: unknown; code?: unknown; data?: { url?: unknown } } | null;
+				if (result?.code === 'ERATE') throw new ProfilePictureRateLimitError(provider, response.headers);
 				if (result?.status !== undefined && result.status !== 'success') throw new Error('Avatar lookup failed.');
 				imageUrl = result?.status === 'success' ? result.data?.url : result?.url;
 			}
 		} catch (cause) {
+			if (cause instanceof ProfilePictureRateLimitError) throw cause;
 			throw new Error(`${provider} returned an invalid response.`, { cause });
 		}
 		if (typeof imageUrl !== 'string' || !imageUrl.trim()) {
@@ -79,6 +83,9 @@ export async function pullProfilePicture(username: string, platform: ProfilePlat
 		}
 		if (platform === 'twitch' && /^User not found(?:\s*:.*)?$/i.test(imageUrl)) {
 			throw new MemberError('INVALID_INPUT', `DecAPI could not find Twitch user @${normalizedUsername}. Check the Twitch username.`);
+		}
+		if (platform === 'twitch' && /^(?:rate limit|too many requests)\b/i.test(imageUrl)) {
+			throw new ProfilePictureRateLimitError(provider, response.headers);
 		}
 		try {
 			return parseMemberInput({ [imageField]: imageUrl }, 'update');

@@ -2,6 +2,7 @@
 import { requireAdmin } from '#lib/server/admin-auth.ts';
 import { createMember, deleteMember, listMembers, updateMember, MemberError } from '#lib/server/members.ts';
 import { pullProfilePicture } from '#lib/server/member-profile-picture.ts';
+import { ProfilePictureRateLimitError } from '#lib/server/profile-picture-errors.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
@@ -32,10 +33,12 @@ export const actions: Actions = {
 			const results = await Promise.allSettled(profiles.map(({ username, platform }) => pullProfilePicture(username, platform)));
 			const failed = profiles.filter((_, index) => results[index].status === 'rejected')
 				.map(({ platform }) => platform === 'twitch' ? 'Twitch' : 'Twitter');
+			const rateLimits = results.flatMap(result => result.status === 'rejected' && result.reason instanceof ProfilePictureRateLimitError
+				? [result.reason.message] : []);
 			return {
 				success: true,
 				message: failed.length
-					? `Member added. ${failed.join(' and ')} pictures couldn't be loaded. Retry using Edit > Update picture.`
+					? `Member added. ${failed.join(' and ')} pictures couldn't be loaded. ${rateLimits.length ? rateLimits.join(' ') : 'Retry using Edit > Update picture.'}`
 					: 'Member added.'
 			};
 		} catch (caught) {
@@ -93,6 +96,7 @@ export const actions: Actions = {
 			await pullProfilePicture(username, platform);
 			return { success: true };
 		} catch (caught) {
+			if (caught instanceof ProfilePictureRateLimitError) return fail(429, { message: caught.message, retryAfterSeconds: caught.retryAfterSeconds });
 			if (caught instanceof MemberError) return fail(400, { message: caught.message });
 			return fail(502, { message: 'Unable to update the profile picture. Please try again.' });
 		}
