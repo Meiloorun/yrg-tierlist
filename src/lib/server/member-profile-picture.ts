@@ -77,7 +77,15 @@ export async function pullProfilePicture(username: string, platform: ProfilePlat
 		if (typeof imageUrl !== 'string' || !imageUrl.trim()) {
 			throw new Error(`${provider} did not return a profile image URL.`);
 		}
-		return parseMemberInput({ [imageField]: imageUrl }, 'update');
+		if (platform === 'twitch' && /^User not found(?:\s*:.*)?$/i.test(imageUrl)) {
+			throw new MemberError('INVALID_INPUT', `DecAPI could not find Twitch user @${normalizedUsername}. Check the Twitch username.`);
+		}
+		try {
+			return parseMemberInput({ [imageField]: imageUrl }, 'update');
+		} catch (cause) {
+			// Provider error text is not a user-entered image URL validation error.
+			throw new Error(`${provider} did not return a valid profile image URL. Please try again.`, { cause });
+		}
 	}
 
 	let values = await lookup();
