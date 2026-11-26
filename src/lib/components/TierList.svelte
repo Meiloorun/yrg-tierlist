@@ -14,6 +14,9 @@
 	let restored = $state(false);
 	let storageAvailable = $state(true);
 	let submitting = $state(false);
+	let exporting = $state(false);
+	let exportMessage = $state('');
+	let exportFailed = $state(false);
 	let submitMessage = $state('');
 	let submitFailed = $state(false);
 	let submittedSignature = $state(placementSignature({}));
@@ -41,6 +44,25 @@
 			storageAvailable = true;
 		} catch { storageAvailable = false; }
 	});
+
+	async function downloadImage() {
+		if (!restored || exporting || !rankedCount) return;
+		exporting = true;
+		exportMessage = '';
+		exportFailed = false;
+		const snapshot = { ...current };
+		const members = roster.map(member => ({ ...member }));
+		try {
+			const { downloadTierlistImage } = await import('#lib/tierlist-image.ts');
+			const { fallbackCount } = await downloadTierlistImage(members, snapshot);
+			exportMessage = fallbackCount
+				? `Image download started. ${fallbackCount} profile ${fallbackCount === 1 ? 'picture could' : 'pictures could'} not be exported; initials were used instead.`
+				: 'Image download started.';
+		} catch (error) {
+			exportFailed = true;
+			exportMessage = error instanceof Error ? error.message : 'Unable to download the image. Please try again.';
+		} finally { exporting = false; }
+	}
 
 	async function submitTierlist() {
 		if (!restored || submitting || !dirty || !Object.keys(current).length) return;
@@ -145,8 +167,12 @@
 
 <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
 	<p class="text-sm text-muted">{rankedCount} of {roster.length} ranked</p>
-	<button type="button" disabled={!restored || submitting || rankedCount === 0} onclick={resetList} class="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-secondary hover:border-border-hover focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-40">Reset tierlist</button>
+	<div class="flex flex-wrap gap-2">
+		<button type="button" data-download-tierlist disabled={!restored || exporting || rankedCount === 0} onclick={downloadImage} class="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-secondary hover:border-border-hover focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-40">{exporting ? 'Creating image…' : 'Download image'}</button>
+		<button type="button" disabled={!restored || submitting || rankedCount === 0} onclick={resetList} class="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-secondary hover:border-border-hover focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-40">Reset tierlist</button>
+	</div>
 </div>
+<p role="status" class="mb-3 text-sm {exportFailed ? 'text-danger-text' : 'text-muted'}">{exportMessage}</p>
 
 <p class="mb-4 text-sm text-muted">Drag members into a tier, or tap a member to choose a tier from the menu.</p>
 <p role="status" class="mb-4 min-h-5 text-sm text-accent">{announcement}</p>

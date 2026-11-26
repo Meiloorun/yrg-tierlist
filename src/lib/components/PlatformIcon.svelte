@@ -1,11 +1,11 @@
 <script lang="ts">
+	import twitchIcon from '#lib/assets/twitch.svg';
+	import twitterIcon from '#lib/assets/twitter.svg';
 	let { platform }: { platform: 'twitch' | 'twitter' } = $props();
 </script>
 
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="size-4 shrink-0">
-	{#if platform === 'twitch'}
-		<path d="M11.571 4.714h1.715v5.143H11.57zm4.715 0H18v5.143h-1.714zM6 0 1.714 4.286v15.428h5.143V24l4.286-4.286h3.428L22.286 12V0zm14.571 11.143-3.428 3.428h-3.429l-3 3v-3H6.857V1.714h13.714z" />
-	{:else}
-		<path d="M23.954 4.57a10 10 0 0 1-2.825.775 4.958 4.958 0 0 0 2.163-2.723 9.99 9.99 0 0 1-3.127 1.195 4.916 4.916 0 0 0-8.384 4.482A13.944 13.944 0 0 1 1.64 3.162a4.916 4.916 0 0 0 1.523 6.558A4.903 4.903 0 0 1 .936 9.1v.062a4.918 4.918 0 0 0 3.946 4.818 4.935 4.935 0 0 1-2.224.084 4.923 4.923 0 0 0 4.6 3.419A9.868 9.868 0 0 1 0 19.516a13.94 13.94 0 0 0 7.548 2.212c9.057 0 14.01-7.503 14.01-14.01 0-.213-.005-.425-.014-.636a10.012 10.012 0 0 0 2.46-2.548z" />
-	{/if}
-</svg>
+<span
+	aria-hidden="true"
+	class="size-4 shrink-0 bg-current"
+	style:mask={`url("${platform === 'twitch' ? twitchIcon : twitterIcon}") center / contain no-repeat`}
+></span>
