@@ -25,6 +25,62 @@
 	const current = $derived(cleanPlacements(placements, roster.map((member) => member.id)));
 	const dirty = $derived(placementSignature(current) !== submittedSignature);
 
+	$effect(() => {
+		if (!draggingId || submitting) return;
+		let pointerY: number | null = null;
+		let frame = 0;
+		let previousTime = 0;
+
+		function stopScrolling() {
+			pointerY = null;
+			cancelAnimationFrame(frame);
+			frame = 0;
+			previousTime = 0;
+		}
+		function scrollFrame(time: number) {
+			frame = 0;
+			if (pointerY === null) return;
+			const edge = Math.min(100, window.innerHeight / 5);
+			const speed = pointerY < edge ? -(1 - pointerY / edge)
+				: pointerY > window.innerHeight - edge ? 1 - (window.innerHeight - pointerY) / edge : 0;
+			if (!speed) { previousTime = 0; return; }
+			const elapsed = previousTime ? Math.min(time - previousTime, 50) : 16;
+			previousTime = time;
+			const before = window.scrollY;
+			// Increase speed near the edge; ignore CSS smooth scrolling during a drag.
+			window.scrollBy({ top: speed * 900 * elapsed / 1000, behavior: 'instant' });
+			if (window.scrollY !== before) frame = requestAnimationFrame(scrollFrame);
+			else previousTime = 0;
+		}
+		function trackDrag(event: DragEvent) {
+			if (event.clientY < 0 || event.clientY > window.innerHeight || event.clientX < 0 || event.clientX > window.innerWidth) {
+				stopScrolling();
+				return;
+			}
+			pointerY = event.clientY;
+			if (!frame) frame = requestAnimationFrame(scrollFrame);
+		}
+		function leaveWindow(event: DragEvent) {
+			if (event.relatedTarget === null && (
+				event.target === document.documentElement || event.target === document ||
+				event.clientX <= 0 || event.clientX >= window.innerWidth || event.clientY <= 0 || event.clientY >= window.innerHeight
+			)) stopScrolling();
+		}
+		document.addEventListener('dragover', trackDrag, true);
+		document.addEventListener('dragleave', leaveWindow);
+		window.addEventListener('drop', endDrag);
+		window.addEventListener('dragend', endDrag);
+		window.addEventListener('blur', stopScrolling);
+		return () => {
+			stopScrolling();
+			document.removeEventListener('dragover', trackDrag, true);
+			document.removeEventListener('dragleave', leaveWindow);
+			window.removeEventListener('drop', endDrag);
+			window.removeEventListener('dragend', endDrag);
+			window.removeEventListener('blur', stopScrolling);
+		};
+	});
+
 	onMount(() => {
 		const ids = roster.map((member) => member.id);
 		const saved = cleanPlacements(submission?.placements ?? {}, ids);
