@@ -57,7 +57,8 @@ export const submissions = pgTable('submissions', {
 export const submissionPlacements = pgTable('submission_placements', {
 	submissionId: uuid('submission_id').notNull().references(() => submissions.id, { onDelete: 'cascade' }),
 	memberId: uuid('member_id').notNull().references(() => members.id, { onDelete: 'cascade' }),
-	tier: tierRank('tier').notNull()
+	tier: tierRank('tier').notNull(),
+	position: integer('position').default(0).notNull()
 }, (table) => [
 	primaryKey({ columns: [table.submissionId, table.memberId] }),
 	index('submission_placements_member_tier_idx').on(table.memberId, table.tier)

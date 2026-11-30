@@ -4,13 +4,16 @@
 	import ProfileAvatar from './ProfileAvatar.svelte';
 	import type { CardMember } from './MemberCard.svelte';
 
-	let { member, selected = false, dragging = false, disabled = false, currentTier, onplace, onselect, ondragstart, ondragend }: {
+	let { member, selected = false, dragging = false, disabled = false, currentTier, onplace, onreorder, canMoveEarlier = false, canMoveLater = false, onselect, ondragstart, ondragend }: {
 		member: CardMember;
 		selected?: boolean;
 		dragging?: boolean;
 		disabled?: boolean;
 		currentTier?: Tier;
 		onplace: (tier: Tier | 'pool') => void;
+		onreorder?: (direction: -1 | 1) => void;
+		canMoveEarlier?: boolean;
+		canMoveLater?: boolean;
 		onselect: () => void;
 		ondragstart: (event: DragEvent) => void;
 		ondragend: () => void;
@@ -58,6 +61,13 @@
 		await tick();
 		// Moving between tiers recreates the tile. Return keyboard focus to it.
 		document.querySelector<HTMLButtonElement>(`button[data-member-id="${member.id}"]`)?.focus({ preventScroll: true });
+	}
+
+	async function changeOrder(direction: -1 | 1) {
+		if (disabled) return;
+		onreorder?.(direction);
+		await tick();
+		trigger?.focus({ preventScroll: true });
 	}
 </script>
 
@@ -114,6 +124,12 @@
 		{/each}
 	</div>
 	{#if currentTier}
+		{#if onreorder}
+			<div class="mt-3 grid grid-cols-2 gap-2">
+				<button type="button" disabled={disabled || !canMoveEarlier} onclick={() => changeOrder(-1)} class="min-h-11 rounded-lg border border-border px-2 py-2 text-sm hover:bg-raised focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-40">Move earlier</button>
+				<button type="button" disabled={disabled || !canMoveLater} onclick={() => changeOrder(1)} class="min-h-11 rounded-lg border border-border px-2 py-2 text-sm hover:bg-raised focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-40">Move later</button>
+			</div>
+		{/if}
 		<button type="button" disabled={disabled} onclick={() => chooseTier('pool')} class="mt-3 min-h-11 w-full rounded-lg border border-border px-3 py-2 text-sm font-semibold hover:bg-raised focus-visible:outline-2 focus-visible:outline-focus">Return to member pool</button>
 	{/if}
 </div>

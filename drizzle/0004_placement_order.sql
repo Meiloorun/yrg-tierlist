@@ -1,0 +1,1 @@
+ALTER TABLE "submission_placements" ADD COLUMN "position" integer DEFAULT 0 NOT NULL;

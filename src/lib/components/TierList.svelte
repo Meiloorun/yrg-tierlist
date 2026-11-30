@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { TIERS, cleanPlacements, readDraft, placementSignature, DRAFT_STORAGE_KEY, type Tier, type Placements } from '#lib/tierlist.ts';
+	import { TIERS, cleanPlacements, readDraft, placementSignature, movePlacement, DRAFT_STORAGE_KEY, type Tier, type Placements } from '#lib/tierlist.ts';
 	import TierMember from './TierMember.svelte';
 	import type { CardMember } from './MemberCard.svelte';
 
@@ -10,6 +10,7 @@
 	let selectedId = $state<string | null>(null);
 	let draggingId = $state<string | null>(null);
 	let dropTarget = $state<Tier | 'pool' | null>(null);
+	let insertion = $state<{ memberId: string; side: 'before' | 'after'; beforeId: string | null } | null>(null);
 	let announcement = $state('');
 	let restored = $state(false);
 	let storageAvailable = $state(true);
@@ -169,6 +170,8 @@
 			if (tier && ranked.has(tier)) ranked.get(tier)!.push(member);
 			else pool.push(member);
 		}
+		const positions = new Map(Object.keys(placements).map((id, index) => [id, index]));
+		for (const members of ranked.values()) members.sort((a, b) => positions.get(a.id)! - positions.get(b.id)!);
 		return { pool, ranked };
 	});
 	const unranked = $derived(board.pool);
@@ -181,18 +184,16 @@
 		announcement = selectedId ? `Selected ${member.twitchUsername ?? member.twitterUsername}. Choose a tier from the menu, or tap a tier letter.` : 'Selection cleared.';
 	}
 
-	function place(id: string | null, tier: Tier | 'pool') {
+	function place(id: string | null, tier: Tier | 'pool', beforeId?: string | null) {
 		if (!restored || submitting) return;
 		const member = roster.find((member) => member.id === id);
 		if (!member) return;
-		const next = { ...placements };
-		delete next[member.id];
-		if (tier !== 'pool') next[member.id] = tier;
-		placements = next;
+		if (beforeId !== undefined || placements[member.id] !== tier) placements = movePlacement(placements, member.id, tier, beforeId);
 		submitMessage = '';
 		selectedId = null;
 		draggingId = null;
 		dropTarget = null;
+		insertion = null;
 		announcement = `${member.twitchUsername ?? member.twitterUsername} moved to ${tier === 'pool' ? 'the member pool' : `${tier} tier`}.`;
 	}
 
@@ -210,15 +211,37 @@
 		event.preventDefault();
 		if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
 		dropTarget = tier;
+		insertion = null;
+	}
+
+	function dragOverMember(event: DragEvent, tier: Tier, memberId: string) {
+		if (!draggingId || submitting) return;
+		event.stopPropagation();
+		dragOver(event, tier);
+		if (memberId === draggingId) { insertion = { memberId, side: 'before', beforeId: memberId }; return; }
+		const rect = event.currentTarget instanceof HTMLElement ? event.currentTarget.getBoundingClientRect() : null;
+		const side = rect && event.clientX >= rect.left + rect.width / 2 ? 'after' : 'before';
+		const members = (board.ranked.get(tier) ?? []).filter(member => member.id !== draggingId);
+		const index = members.findIndex(member => member.id === memberId);
+		insertion = { memberId, side, beforeId: side === 'before' ? memberId : members[index + 1]?.id ?? null };
+	}
+
+	function reorder(id: string, direction: -1 | 1) {
+		const tier = placements[id];
+		if (!tier) return;
+		const members = board.ranked.get(tier) ?? [];
+		const index = members.findIndex(member => member.id === id);
+		if (index < 0 || index + direction < 0 || index + direction >= members.length) return;
+		place(id, tier, members[index + (direction < 0 ? -1 : 2)]?.id ?? null);
 	}
 
 	function drop(event: DragEvent, tier: Tier | 'pool') {
 		event.preventDefault();
 		// Only accept members dragged from this board, not arbitrary external data.
-		if (draggingId) place(draggingId, tier);
+		if (draggingId) place(draggingId, tier, insertion?.beforeId ?? null);
 	}
 
-	function endDrag() { draggingId = null; dropTarget = null; }
+	function endDrag() { draggingId = null; dropTarget = null; insertion = null; }
 </script>
 
 <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -230,7 +253,7 @@
 </div>
 <p role="status" class="mb-3 text-sm {exportFailed ? 'text-danger-text' : 'text-muted'}">{exportMessage}</p>
 
-<p class="mb-4 text-sm text-muted">Drag members into a tier, or tap a member to choose a tier from the menu.</p>
+<p class="mb-4 text-sm text-muted">Drag members into a tier or between other members to set their order. Tap a member for placement options.</p>
 <p role="status" class="mb-4 min-h-5 text-sm text-accent">{announcement}</p>
 
 <section aria-label="Community tierlist" class="overflow-hidden rounded-xl border border-border">
@@ -247,8 +270,13 @@
 				{tier.label}
 			</button>
 			<div class="flex min-w-0 flex-1 flex-wrap items-center gap-2 p-3">
-				{#each ranked as member (member.id)}
-					<TierMember {member} currentTier={placements[member.id]} onplace={(tier) => place(member.id, tier)} disabled={!restored || submitting} selected={selectedId === member.id} dragging={draggingId === member.id} onselect={() => selectMember(member)} ondragstart={(event) => startDrag(event, member)} ondragend={endDrag} />
+				{#each ranked as member, index (member.id)}
+					<div role="group" aria-label={`Placement of ${member.twitchUsername ?? member.twitterUsername}`} class="relative min-w-0 max-w-full" data-tier-member={member.id} ondragover={(event) => dragOverMember(event, tier.label, member.id)} ondrop={(event) => { event.stopPropagation(); drop(event, tier.label); }}>
+						{#if draggingId && draggingId !== member.id && dropTarget === tier.label && insertion?.memberId === member.id}
+							<span aria-hidden="true" class="pointer-events-none absolute top-0 bottom-0 w-0.5 rounded-full bg-accent {insertion.side === 'before' ? '-left-1.5' : '-right-1.5'}"></span>
+						{/if}
+						<TierMember {member} currentTier={placements[member.id]} onplace={(tier) => place(member.id, tier)} onreorder={(direction) => reorder(member.id, direction)} canMoveEarlier={index > 0} canMoveLater={index < ranked.length - 1} disabled={!restored || submitting} selected={selectedId === member.id} dragging={draggingId === member.id} onselect={() => selectMember(member)} ondragstart={(event) => startDrag(event, member)} ondragend={endDrag} />
+					</div>
 				{:else}
 					<p class="text-xs text-subtle">{selected ? `Tap ${tier.label} to place your selected member` : 'Drag members here'}</p>
 				{/each}

@@ -26,5 +26,16 @@ export function readDraft(raw: string | null, memberIds: readonly string[]): Pla
 }
 
 export function placementSignature(placements: Placements): string {
-	return JSON.stringify(Object.entries(placements).sort(([a], [b]) => a.localeCompare(b)));
+	return JSON.stringify(TIER_LABELS.map(tier => Object.keys(placements).filter(id => placements[id] === tier)));
+}
+
+/** Object entry order records left-to-right placement within each tier. */
+export function movePlacement(placements: Placements, id: string, tier: Tier | 'pool', beforeId: string | null = null): Placements {
+	if (id === beforeId) return placements;
+	const entries = Object.entries(placements).filter(([memberId]) => memberId !== id);
+	if (tier !== 'pool') {
+		const index = entries.findIndex(([memberId, value]) => memberId === beforeId && value === tier);
+		entries.splice(index < 0 ? entries.length : index, 0, [id, tier]);
+	}
+	return Object.fromEntries(entries) as Placements;
 }

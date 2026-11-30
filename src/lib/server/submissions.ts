@@ -1,4 +1,4 @@
-import { eq, inArray, sql } from 'drizzle-orm';
+import { asc, eq, inArray, sql } from 'drizzle-orm';
 import { getDb } from './db/index.ts';
 import { members, submissions, submissionPlacements } from './db/schema.ts';
 import { isMemberId, isTier, type Placements } from '../tierlist.ts';
@@ -27,7 +27,7 @@ export async function getSubmission(browserId: string) {
 	const rows = await getDb().select({
 		id: submissions.id, updatedAt: submissions.updatedAt, memberId: submissionPlacements.memberId, tier: submissionPlacements.tier
 	}).from(submissions).leftJoin(submissionPlacements, eq(submissions.id, submissionPlacements.submissionId))
-		.where(eq(submissions.browserId, browserId));
+		.where(eq(submissions.browserId, browserId)).orderBy(asc(submissionPlacements.position), asc(submissionPlacements.memberId));
 	if (!rows.length) return null;
 	const placements: Placements = {};
 	for (const row of rows) if (row.memberId && row.tier) placements[row.memberId] = row.tier;
@@ -47,7 +47,7 @@ export async function saveSubmission(browserId: string, input: unknown) {
 			}).returning({ id: submissions.id, updatedAt: submissions.updatedAt });
 		if (!submission) throw new SubmissionError(429, 'Please wait a few seconds before submitting again.');
 		await tx.delete(submissionPlacements).where(eq(submissionPlacements.submissionId, submission.id));
-		await tx.insert(submissionPlacements).values(ids.map((memberId) => ({ submissionId: submission.id, memberId, tier: placements[memberId]! })));
+		await tx.insert(submissionPlacements).values(ids.map((memberId, position) => ({ submissionId: submission.id, memberId, tier: placements[memberId]!, position })));
 		return { id: submission.id, updatedAt: submission.updatedAt.toISOString(), placements };
 	});
 	// Only invalidate once the transaction has successfully committed.

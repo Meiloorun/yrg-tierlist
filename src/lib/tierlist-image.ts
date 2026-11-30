@@ -54,6 +54,8 @@ export async function createTierlistImage(members: CardMember[], placements: Pla
 	}
 	const seen = new Set<string>();
 	const roster = members.filter(member => !seen.has(member.id) && seen.add(member.id));
+	const positions = new Map(Object.keys(placements).map((id, position) => [id, position]));
+	roster.sort((a, b) => (positions.get(a.id) ?? Infinity) - (positions.get(b.id) ?? Infinity));
 	const tiers = TIERS.map(tier => {
 		const cards = roster.filter(member => placements[member.id] === tier.label).map(member => {
 			const both = Boolean(member.twitchUsername && member.twitterUsername);
