@@ -20,7 +20,7 @@
 			<span role={alt ? 'img' : undefined} aria-label={alt || undefined} aria-hidden={alt ? undefined : true}>{initials}</span>
 		{/if}
 	</div>
-	<span class="absolute -right-1 -bottom-1 rounded-md border border-border bg-surface {compact ? 'p-0.5' : 'p-1'} {platform === 'twitch' ? 'text-twitch' : 'text-twitter'}">
-		<PlatformIcon {platform} />
+	<span class="absolute -right-1 -bottom-1 inline-flex items-center justify-center rounded-md border border-border bg-surface leading-none {compact ? 'p-0.5' : 'p-1'} {platform === 'twitch' ? 'text-twitch' : 'text-twitter'}">
+		<PlatformIcon {platform} small />
 	</span>
 </div>
