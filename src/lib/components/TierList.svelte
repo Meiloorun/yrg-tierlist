@@ -253,7 +253,8 @@
 </div>
 <p role="status" class="mb-3 text-sm {exportFailed ? 'text-danger-text' : 'text-muted'}">{exportMessage}</p>
 
-<p class="mb-4 text-sm text-muted">Drag members into a tier or between other members to set their order. Tap a member for placement options.</p>
+<p class="mb-2 text-sm text-muted">Drag members into a tier or between other members to set their order.</p>
+<p class="mb-4 text-sm text-secondary">You can also click or tap a member to choose their tier.</p>
 <p role="status" class="mb-4 min-h-5 text-sm text-accent">{announcement}</p>
 
 <section aria-label="Community tierlist" class="overflow-hidden rounded-xl border border-border">
