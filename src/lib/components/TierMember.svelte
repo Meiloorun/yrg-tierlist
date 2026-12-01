@@ -2,6 +2,7 @@
 	import { tick } from 'svelte';
 	import { TIERS, type Tier } from '#lib/tierlist.ts';
 	import ProfileAvatar from './ProfileAvatar.svelte';
+	import PlatformIcon from './PlatformIcon.svelte';
 	import type { CardMember } from './MemberCard.svelte';
 
 	let { member, selected = false, dragging = false, disabled = false, currentTier, onplace, onreorder, canMoveEarlier = false, canMoveLater = false, onselect, ondragstart, ondragend }: {
@@ -131,5 +132,23 @@
 			</div>
 		{/if}
 		<button type="button" disabled={disabled} onclick={() => chooseTier('pool')} class="mt-3 min-h-11 w-full rounded-lg border border-border px-3 py-2 text-sm font-semibold hover:bg-raised focus-visible:outline-2 focus-visible:outline-focus">Return to member pool</button>
+	{/if}
+	{#if profiles.length}
+		<div class="mt-3 grid gap-2 border-t border-border pt-3">
+			{#each profiles as profile (profile.platform)}
+				{@const label = profile.platform === 'twitch' ? 'Twitch' : 'Twitter'}
+				{@const handle = (profile.username ?? '').trim().replace(/^@/, '')}
+				<a
+					href={`${profile.platform === 'twitch' ? 'https://www.twitch.tv/' : 'https://x.com/'}${encodeURIComponent(handle)}`}
+					target="_blank"
+					rel="noopener noreferrer"
+					aria-label={`Open ${handle} on ${label} (opens in a new tab)`}
+					class="flex min-h-11 items-center justify-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-semibold hover:bg-raised focus-visible:outline-2 focus-visible:outline-focus {profile.platform === 'twitch' ? 'text-twitch' : 'text-twitter'}"
+				>
+					<PlatformIcon platform={profile.platform} />
+					Open {label}
+				</a>
+			{/each}
+		</div>
 	{/if}
 </div>
