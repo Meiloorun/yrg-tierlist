@@ -3,6 +3,21 @@ import twitchIcon from './assets/twitch.svg?raw';
 import twitterIcon from './assets/twitter.svg?raw';
 import type { CardMember } from './components/MemberCard.svelte';
 
+type ExportImage = HTMLImageElement | ImageBitmap;
+
+async function loadAvatar(url: string, signal: AbortSignal): Promise<ExportImage | null> {
+	const image = await loadImage(url, signal);
+	if (!image || typeof createImageBitmap !== 'function') return image;
+	try {
+		// Only a 120px avatar is needed at 3x. Avoid retaining hundreds of full-size images.
+		const size = Math.min(image.naturalWidth, image.naturalHeight);
+		const bitmap = await createImageBitmap(image, (image.naturalWidth - size) / 2, (image.naturalHeight - size) / 2, size, size,
+			{ resizeWidth: 120, resizeHeight: 120, resizeQuality: 'high' });
+		image.src = '';
+		return bitmap;
+	} catch { return image; }
+}
+
 /** Load with CORS enabled before drawing, so denied images cannot taint the canvas. */
 function loadImage(url: string, signal: AbortSignal): Promise<HTMLImageElement | null> {
 	return new Promise((resolve) => {
@@ -33,13 +48,13 @@ export async function createTierlistImage(members: CardMember[], placements: Pla
 	const styles = getComputedStyle(document.documentElement);
 	const color = (name: string) => styles.getPropertyValue(`--color-${name}`).trim();
 	const font = styles.getPropertyValue('--font-sans').trim() || 'Arial, sans-serif';
-	const width = 1400;
-	const cardWidth = 300;
+	const width = 1560;
+	const cardWidth = 340;
 	const gap = 12;
 	const labelWidth = 92;
 	const padding = 20;
 	const columns = Math.floor((width - padding * 2 - labelWidth - gap) / (cardWidth + gap));
-	ctx.font = `bold 16px ${font}`;
+	ctx.font = `bold 18px ${font}`;
 
 	// Wrap long handles instead of shortening them or shrinking the text.
 	function lines(text: string, maxWidth: number) {
@@ -62,7 +77,7 @@ export async function createTierlistImage(members: CardMember[], placements: Pla
 			const textWidth = cardWidth - (both ? 120 : 76);
 			const twitch = member.twitchUsername ? lines(`@${member.twitchUsername}`, textWidth) : [];
 			const twitter = member.twitterUsername ? lines(`@${member.twitterUsername}`, textWidth) : [];
-			return { member, twitch, twitter, height: Math.max(80, (twitch.length + twitter.length) * 20 + 28) };
+			return { member, twitch, twitter, height: Math.max(84, (twitch.length + twitter.length) * 22 + 32) };
 		});
 		const rows = [];
 		for (let i = 0; i < cards.length; i += columns) {
@@ -72,11 +87,23 @@ export async function createTierlistImage(members: CardMember[], placements: Pla
 		return { ...tier, rows, height: Math.max(100, rows.reduce((height, row) => height + row.height + gap, gap)) };
 	});
 	const height = tiers.reduce((total, tier) => total + tier.height, 0) + 136;
-	// Render at double resolution where possible, while keeping canvas memory bounded.
-	const scale = Math.min(2, Math.sqrt(16_000_000 / (width * height)), 16_384 / height);
-	if (scale < 1) throw new Error('This tierlist is too large to export as one image in this browser.');
-	canvas.width = Math.floor(width * scale);
-	canvas.height = Math.floor(height * scale);
+	// Use high-density output on every device, independent of the phone's viewport.
+	// 32 megapixels caps raw canvas memory at about 128 MB before PNG encoding.
+	let scale = 0;
+	for (const maxPixels of [32_000_000, 16_000_000]) {
+		const candidate = Math.min(3, Math.sqrt(maxPixels / (width * height)), 16_384 / height);
+		if (candidate < 1) continue;
+		try {
+			canvas.width = Math.floor(width * candidate);
+			canvas.height = Math.floor(height * candidate);
+			// Some mobile browsers accept dimensions but reject the backing allocation.
+			ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 1, 1);
+			if (ctx.getImageData(0, 0, 1, 1).data[3] !== 255) throw new Error('Canvas allocation failed.');
+			scale = candidate;
+			break;
+		} catch { canvas.width = 0; canvas.height = 0; }
+	}
+	if (!scale) throw new Error('This tierlist is too large to export as one image in this browser.');
 	ctx.scale(scale, scale);
 	ctx.imageSmoothingEnabled = true;
 	ctx.imageSmoothingQuality = 'high';
@@ -86,7 +113,14 @@ export async function createTierlistImage(members: CardMember[], placements: Pla
 		member.twitchUsername ? member.twitchProfileImageUrl : null,
 		member.twitterUsername ? member.twitterProfileImageUrl : null
 	]).filter((url): url is string => Boolean(url)))];
-	const images = new Map<string, HTMLImageElement | null>();
+	const images = new Map<string, ExportImage | null>();
+	function releaseImages() {
+		for (const image of images.values()) {
+			if (image && 'close' in image) image.close();
+			else if (image) image.src = '';
+		}
+		images.clear();
+	}
 	let next = 0;
 	const controller = new AbortController();
 	const deadline = setTimeout(() => controller.abort(), 15_000);
@@ -103,11 +137,17 @@ export async function createTierlistImage(members: CardMember[], placements: Pla
 		await Promise.all([...iconLoads, ...Array.from({ length: Math.min(4, urls.length) }, async () => {
 			while (next < urls.length) {
 				const url = urls[next++];
-				images.set(url, await loadImage(url, controller.signal));
+				const image = await loadAvatar(url, controller.signal);
+				if (controller.signal.aborted) {
+					if (image && 'close' in image) image.close();
+					else if (image) image.src = '';
+				} else images.set(url, image);
 			}
 		})]);
 	} catch (error) {
 		controller.abort();
+		releaseImages();
+		canvas.width = 0; canvas.height = 0;
 		throw error;
 	} finally { clearTimeout(deadline); }
 	let fallbackCount = 0;
@@ -118,8 +158,10 @@ export async function createTierlistImage(members: CardMember[], placements: Pla
 		ctx!.fillStyle = color('raised'); ctx!.fillRect(x, y, size, size);
 		const image = url ? images.get(url) : null;
 		if (image) {
-			const crop = Math.min(image.naturalWidth, image.naturalHeight);
-			ctx!.drawImage(image, (image.naturalWidth - crop) / 2, (image.naturalHeight - crop) / 2, crop, crop, x, y, size, size);
+			const imageWidth = 'naturalWidth' in image ? image.naturalWidth : image.width;
+			const imageHeight = 'naturalHeight' in image ? image.naturalHeight : image.height;
+			const crop = Math.min(imageWidth, imageHeight);
+			ctx!.drawImage(image, (imageWidth - crop) / 2, (imageHeight - crop) / 2, crop, crop, x, y, size, size);
 		} else {
 			if (url) fallbackCount++;
 			ctx!.fillStyle = color('secondary'); ctx!.font = `bold 13px ${font}`; ctx!.textAlign = 'center';
@@ -151,11 +193,11 @@ export async function createTierlistImage(members: CardMember[], placements: Pla
 				const both = Boolean(card.member.twitchUsername && card.member.twitterUsername);
 				if (card.member.twitchUsername) avatar('twitch', card.member.twitchUsername, card.member.twitchProfileImageUrl, x + 10, rowY + (row.height - 40) / 2);
 				if (card.member.twitterUsername) avatar('twitter', card.member.twitterUsername, card.member.twitterProfileImageUrl, both ? x + cardWidth - 50 : x + 10, rowY + (row.height - 40) / 2);
-				ctx.fillStyle = color('content'); ctx.font = `bold 16px ${font}`;
+				ctx.fillStyle = color('content'); ctx.font = `bold 18px ${font}`;
 				ctx.textAlign = 'left';
-				card.twitch.forEach((line, i) => ctx.fillText(line, x + 60, rowY + 25 + i * 20));
+				card.twitch.forEach((line, i) => ctx.fillText(line, x + 60, rowY + 27 + i * 22));
 				ctx.textAlign = both ? 'right' : 'left';
-				card.twitter.forEach((line, i) => ctx.fillText(line, both ? x + cardWidth - 60 : x + 60, rowY + row.height - 18 - (card.twitter.length - 1 - i) * 20));
+				card.twitter.forEach((line, i) => ctx.fillText(line, both ? x + cardWidth - 60 : x + 60, rowY + row.height - 20 - (card.twitter.length - 1 - i) * 22));
 				ctx.textAlign = 'left';
 			});
 			rowY += row.height + gap;
@@ -167,7 +209,7 @@ export async function createTierlistImage(members: CardMember[], placements: Pla
 		const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error('Unable to create the PNG image.')), 'image/png'));
 		return { blob, fallbackCount };
 	} finally {
-		images.clear();
+		releaseImages();
 		canvas.width = 0; canvas.height = 0;
 	}
 }
