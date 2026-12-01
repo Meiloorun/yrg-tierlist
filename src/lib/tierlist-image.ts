@@ -33,13 +33,13 @@ export async function createTierlistImage(members: CardMember[], placements: Pla
 	const styles = getComputedStyle(document.documentElement);
 	const color = (name: string) => styles.getPropertyValue(`--color-${name}`).trim();
 	const font = styles.getPropertyValue('--font-sans').trim() || 'Arial, sans-serif';
-	const width = 1200;
-	const cardWidth = 250;
+	const width = 1400;
+	const cardWidth = 300;
 	const gap = 12;
 	const labelWidth = 92;
 	const padding = 20;
 	const columns = Math.floor((width - padding * 2 - labelWidth - gap) / (cardWidth + gap));
-	ctx.font = `bold 14px ${font}`;
+	ctx.font = `bold 16px ${font}`;
 
 	// Wrap long handles instead of shortening them or shrinking the text.
 	function lines(text: string, maxWidth: number) {
@@ -62,7 +62,7 @@ export async function createTierlistImage(members: CardMember[], placements: Pla
 			const textWidth = cardWidth - (both ? 120 : 76);
 			const twitch = member.twitchUsername ? lines(`@${member.twitchUsername}`, textWidth) : [];
 			const twitter = member.twitterUsername ? lines(`@${member.twitterUsername}`, textWidth) : [];
-			return { member, twitch, twitter, height: Math.max(76, (twitch.length + twitter.length) * 18 + 28) };
+			return { member, twitch, twitter, height: Math.max(80, (twitch.length + twitter.length) * 20 + 28) };
 		});
 		const rows = [];
 		for (let i = 0; i < cards.length; i += columns) {
@@ -71,10 +71,15 @@ export async function createTierlistImage(members: CardMember[], placements: Pla
 		}
 		return { ...tier, rows, height: Math.max(100, rows.reduce((height, row) => height + row.height + gap, gap)) };
 	});
-	canvas.width = width;
 	const height = tiers.reduce((total, tier) => total + tier.height, 0) + 136;
-	if (width * height > 16_000_000) throw new Error('This tierlist is too large to export as one image in this browser.');
-	canvas.height = height;
+	// Render at double resolution where possible, while keeping canvas memory bounded.
+	const scale = Math.min(2, Math.sqrt(16_000_000 / (width * height)), 16_384 / height);
+	if (scale < 1) throw new Error('This tierlist is too large to export as one image in this browser.');
+	canvas.width = Math.floor(width * scale);
+	canvas.height = Math.floor(height * scale);
+	ctx.scale(scale, scale);
+	ctx.imageSmoothingEnabled = true;
+	ctx.imageSmoothingQuality = 'high';
 
 	// Fetch only ranked members' pictures, deduplicate URLs and limit concurrent loads.
 	const urls = [...new Set(roster.filter(member => placements[member.id]).flatMap(member => [
@@ -146,11 +151,11 @@ export async function createTierlistImage(members: CardMember[], placements: Pla
 				const both = Boolean(card.member.twitchUsername && card.member.twitterUsername);
 				if (card.member.twitchUsername) avatar('twitch', card.member.twitchUsername, card.member.twitchProfileImageUrl, x + 10, rowY + (row.height - 40) / 2);
 				if (card.member.twitterUsername) avatar('twitter', card.member.twitterUsername, card.member.twitterProfileImageUrl, both ? x + cardWidth - 50 : x + 10, rowY + (row.height - 40) / 2);
-				ctx.fillStyle = color('content'); ctx.font = `bold 14px ${font}`;
+				ctx.fillStyle = color('content'); ctx.font = `bold 16px ${font}`;
 				ctx.textAlign = 'left';
-				card.twitch.forEach((line, i) => ctx.fillText(line, x + 60, rowY + 23 + i * 18));
+				card.twitch.forEach((line, i) => ctx.fillText(line, x + 60, rowY + 25 + i * 20));
 				ctx.textAlign = both ? 'right' : 'left';
-				card.twitter.forEach((line, i) => ctx.fillText(line, both ? x + cardWidth - 60 : x + 60, rowY + row.height - 16 - (card.twitter.length - 1 - i) * 18));
+				card.twitter.forEach((line, i) => ctx.fillText(line, both ? x + cardWidth - 60 : x + 60, rowY + row.height - 18 - (card.twitter.length - 1 - i) * 20));
 				ctx.textAlign = 'left';
 			});
 			rowY += row.height + gap;
