@@ -1,7 +1,7 @@
 <script lang="ts">
 	import MemberCard, { type CardMember } from './MemberCard.svelte';
 	import { TIERS } from '#lib/tierlist.ts';
-	import { summarizeTierCounts, weightedRating, type TierCounts } from '#lib/stats.ts';
+	import { summarizeTierCounts, weightedRating, getRatingTier, type TierCounts } from '#lib/stats.ts';
 	import type { getGlobalStats } from '#lib/server/stats.ts';
 
 	let { stats: data, members }: { stats: Awaited<ReturnType<typeof getGlobalStats>>; members: CardMember[] } = $props();
@@ -44,7 +44,7 @@
 		<div class="rounded-xl border border-border bg-surface p-5"><dt class="text-sm text-muted">Tier ratings</dt><dd class="mt-2 text-3xl font-bold tabular-nums">{data.ratingCount.toLocaleString()}</dd></div>
 		<div class="rounded-xl border border-border bg-surface p-5"><dt class="text-sm text-muted">WHO? votes</dt><dd class="mt-2 text-3xl font-bold tabular-nums">{data.whoCount.toLocaleString()}</dd></div>
 	</dl>
-	<p class="mb-6 text-sm leading-relaxed text-muted">Scores use S = 5, A = 4, B = 3, C = 2 and D = 1. The displayed tier is the nearest tier to the average; exact halfway scores use the lower tier. WHO? votes and unranked members are excluded from averages. Vote counts show how much data supports each rating.</p>
+	<p class="mb-6 text-sm leading-relaxed text-muted">Scores use S = 5, A = 4, B = 3, C = 2 and D = 1. The displayed tier is the nearest tier to the selected score; exact halfway scores use the lower tier. WHO? votes and unranked members are excluded from averages. Vote counts show how much data supports each rating.</p>
 
 	{#if members.length === 0}
 		<p class="rounded-xl border border-dashed border-border p-8 text-center text-muted">No members have been added yet.</p>
@@ -63,25 +63,24 @@
 			</label>
 		</div>
 		{#if sort === 'weighted'}
-			<p class="mb-4 text-sm text-muted">Weighted sorting balances average ratings with vote counts, so a single high vote has less influence. Displayed averages stay unchanged.</p>
+			<p class="mb-4 text-sm text-muted">Weighted sorting balances average ratings with vote counts, so a single high vote has less influence.</p>
 		{/if}
 		<p role="status" class="mb-4 text-sm text-muted">Showing {visible.length} of {members.length} members</p>
 		<ul class="space-y-4" aria-label="Member ratings">
 			{#each visible as row (row.member.id)}
+				{@const rating = sort === 'weighted' ? row.weightedScore : row.average}
+				{@const ratingTier = getRatingTier(rating)}
 				<li class="grid items-center gap-5 rounded-2xl border border-border bg-surface p-4 sm:p-5 lg:grid-cols-[minmax(0,1fr)_9rem_minmax(0,1fr)]">
 					<div class="min-w-0">
 						<p class="mb-2 text-lg font-bold tabular-nums text-secondary" aria-label={`Position ${row.position}`}>{ordinal(row.position)}</p>
 						<MemberCard member={row.member} />
 					</div>
 					<div class="text-center">
-						<p class="text-sm text-muted">Average rating</p>
-						{#if row.average !== null}
-							<p class="mt-2 flex items-center justify-center gap-2"><span class="rounded-lg px-3 py-1 text-xl font-bold text-on-tier {TIERS.find((tier) => tier.label === row.averageTier)?.color}">{row.averageTier}</span><span class="font-semibold tabular-nums">{row.average.toFixed(2)}<span class="text-sm text-muted"> / 5</span></span></p>
+						<p class="text-sm text-muted">{sort === 'weighted' ? 'Weighted score' : 'Average rating'}</p>
+						{#if rating !== null}
+							<p class="mt-2 flex items-center justify-center gap-2"><span class="rounded-lg px-3 py-1 text-xl font-bold text-on-tier {TIERS.find((tier) => tier.label === ratingTier)?.color}">{ratingTier}</span><span class="font-semibold tabular-nums">{rating.toFixed(2)}<span class="text-sm text-muted"> / 5</span></span></p>
 						{:else}<p class="mt-2 font-semibold text-secondary">Not rated yet</p>{/if}
 						<p class="mt-2 text-sm text-muted">{row.ratingCount} {row.ratingCount === 1 ? 'rating' : 'ratings'}</p>
-						{#if sort === 'weighted' && row.weightedScore !== null}
-							<p class="mt-1 text-sm text-muted">Weighted score: {row.weightedScore.toFixed(2)}</p>
-						{/if}
 					</div>
 					<div>
 						<p class="mb-2 text-sm text-muted">Vote distribution</p>
