@@ -1,19 +1,24 @@
 <script lang="ts">
 	import MemberCard, { type CardMember } from './MemberCard.svelte';
 	import { TIERS } from '#lib/tierlist.ts';
-	import { summarizeTierCounts, type TierCounts } from '#lib/stats.ts';
+	import { summarizeTierCounts, weightedRating, type TierCounts } from '#lib/stats.ts';
 	import type { getGlobalStats } from '#lib/server/stats.ts';
 
 	let { stats: data, members }: { stats: Awaited<ReturnType<typeof getGlobalStats>>; members: CardMember[] } = $props();
 	let search = $state('');
-	let sort = $state('average');
+	let sort = $state('weighted');
 	const query = $derived(search.trim().replace(/^@/, '').toLowerCase());
+	// Use all rated votes, independently of the current search or sorting choice.
+	const communityAverage = $derived(data.ratingCount
+		? data.memberStats.reduce((total, row) => total + (row.average ?? 0) * row.ratingCount, 0) / data.ratingCount
+		: null);
 	const rows = $derived.by(() => {
 		const byId = new Map(data.memberStats.map(row => [row.memberId, row]));
 		return members.map(member => {
 			const saved = byId.get(member.id);
 			const counts: TierCounts = saved?.counts ?? { S: 0, A: 0, B: 0, C: 0, D: 0, 'WHO?': 0 };
-			return { member, counts, ...summarizeTierCounts(counts) };
+			const summary = summarizeTierCounts(counts);
+			return { member, counts, ...summary, weightedScore: weightedRating(summary.average, summary.ratingCount, communityAverage) };
 		});
 	});
 	const visible = $derived(rows.filter(({ member }) =>
@@ -22,6 +27,7 @@
 		const nameOrder = (a.member.twitchUsername ?? a.member.twitterUsername ?? '').localeCompare(b.member.twitchUsername ?? b.member.twitterUsername ?? '');
 		if (sort === 'name') return nameOrder;
 		if (sort === 'votes') return b.ratingCount - a.ratingCount || (b.average ?? 0) - (a.average ?? 0) || nameOrder;
+		if (sort === 'weighted') return (b.weightedScore ?? 0) - (a.weightedScore ?? 0) || b.ratingCount - a.ratingCount || nameOrder;
 		return (b.average ?? 0) - (a.average ?? 0) || b.ratingCount - a.ratingCount || nameOrder;
 	}));
 </script>
@@ -44,10 +50,13 @@
 			</label>
 			<label class="text-sm text-secondary">Sort by
 				<select bind:value={sort} class="mt-2 block rounded-lg border border-border bg-surface px-3 py-2.5 text-content focus-visible:outline-2 focus-visible:outline-focus">
-					<option value="average">Highest average</option><option value="votes">Most ratings</option><option value="name">Username</option>
+					<option value="weighted">Weighted score</option><option value="average">Highest average</option><option value="votes">Most ratings</option><option value="name">Username</option>
 				</select>
 			</label>
 		</div>
+		{#if sort === 'weighted'}
+			<p class="mb-4 text-sm text-muted">Weighted sorting balances average ratings with vote counts, so a single high vote has less influence. Displayed averages stay unchanged.</p>
+		{/if}
 		<p role="status" class="mb-4 text-sm text-muted">Showing {visible.length} of {members.length} members</p>
 		<ul class="space-y-4" aria-label="Member ratings">
 			{#each visible as row (row.member.id)}
@@ -59,6 +68,9 @@
 							<p class="mt-2 flex items-center justify-center gap-2"><span class="rounded-lg px-3 py-1 text-xl font-bold text-on-tier {TIERS.find((tier) => tier.label === row.averageTier)?.color}">{row.averageTier}</span><span class="font-semibold tabular-nums">{row.average.toFixed(2)}<span class="text-sm text-muted"> / 5</span></span></p>
 						{:else}<p class="mt-2 font-semibold text-secondary">Not rated yet</p>{/if}
 						<p class="mt-2 text-sm text-muted">{row.ratingCount} {row.ratingCount === 1 ? 'rating' : 'ratings'}</p>
+						{#if sort === 'weighted' && row.weightedScore !== null}
+							<p class="mt-1 text-sm text-muted">Weighted score: {row.weightedScore.toFixed(2)}</p>
+						{/if}
 					</div>
 					<div>
 						<p class="mb-2 text-sm text-muted">Vote distribution</p>
