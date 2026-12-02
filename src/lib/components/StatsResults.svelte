@@ -21,15 +21,23 @@
 			return { member, counts, ...summary, weightedScore: weightedRating(summary.average, summary.ratingCount, communityAverage) };
 		});
 	});
-	const visible = $derived(rows.filter(({ member }) =>
-		[member.twitchUsername, member.twitterUsername].some((name) => name?.toLowerCase().includes(query))
-	).sort((a, b) => {
+	const ranked = $derived([...rows].sort((a, b) => {
 		const nameOrder = (a.member.twitchUsername ?? a.member.twitterUsername ?? '').localeCompare(b.member.twitchUsername ?? b.member.twitterUsername ?? '');
 		if (sort === 'name') return nameOrder;
 		if (sort === 'votes') return b.ratingCount - a.ratingCount || (b.average ?? 0) - (a.average ?? 0) || nameOrder;
 		if (sort === 'weighted') return (b.weightedScore ?? 0) - (a.weightedScore ?? 0) || b.ratingCount - a.ratingCount || nameOrder;
 		return (b.average ?? 0) - (a.average ?? 0) || b.ratingCount - a.ratingCount || nameOrder;
-	}));
+	}).map((row, index) => ({ ...row, position: index + 1 })));
+	const visible = $derived(ranked.filter(({ member }) =>
+		[member.twitchUsername, member.twitterUsername].some((name) => name?.toLowerCase().includes(query))
+	));
+
+	function ordinal(position: number) {
+		const lastTwo = position % 100;
+		const suffix = lastTwo >= 11 && lastTwo <= 13 ? 'th'
+			: position % 10 === 1 ? 'st' : position % 10 === 2 ? 'nd' : position % 10 === 3 ? 'rd' : 'th';
+		return `${position}${suffix}`;
+	}
 </script>
 	<dl class="mb-8 grid gap-3 sm:grid-cols-3">
 		<div class="rounded-xl border border-border bg-surface p-5"><dt class="text-sm text-muted">Submissions</dt><dd class="mt-2 text-3xl font-bold tabular-nums">{data.submissionCount.toLocaleString()}</dd></div>
@@ -61,7 +69,10 @@
 		<ul class="space-y-4" aria-label="Member ratings">
 			{#each visible as row (row.member.id)}
 				<li class="grid items-center gap-5 rounded-2xl border border-border bg-surface p-4 sm:p-5 lg:grid-cols-[minmax(0,1fr)_9rem_minmax(0,1fr)]">
-					<MemberCard member={row.member} />
+					<div class="min-w-0">
+						<p class="mb-2 text-lg font-bold tabular-nums text-secondary" aria-label={`Position ${row.position}`}>{ordinal(row.position)}</p>
+						<MemberCard member={row.member} />
+					</div>
 					<div class="text-center">
 						<p class="text-sm text-muted">Average rating</p>
 						{#if row.average !== null}
